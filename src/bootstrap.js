@@ -124,10 +124,11 @@ async function startup(data, reason) {
   (async function () {
     let documentObserver = {
       observe(document) {
-        if (document.createXULElement) {
-          if (document.defaultView.location.origin + document.defaultView.location.pathname == "chrome://browser/content/browser.xhtml") {
-            (document.ownerGlobal ?? document.documentGlobal).roomybookmarkstoolbarGlobals = Globals;
-            Services.scriptloader.loadSubScript("chrome://roomybookmarkstoolbar/content/overlay.js", document.defaultView);
+        const window = document.ownerGlobal ?? document.documentGlobal;
+        if (document.createXULElement && window) {
+          if (window.location.origin + window.location.pathname == "chrome://browser/content/browser.xhtml") {
+            window.roomybookmarkstoolbarGlobals = Globals;
+            Services.scriptloader.loadSubScript("chrome://roomybookmarkstoolbar/content/overlay.js", window);
           }
         }
       }
