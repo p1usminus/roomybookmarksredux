@@ -170,7 +170,7 @@ const roomybookmarkstoolbar = {
 		}
 		roomybookmarkstoolbar.timeOutHide = null;
 
-		let toolbarTop = (PersonalToolbar.offsetTop > 0 ? PersonalToolbar.offsetTop : null) ?? Math.round(PersonalToolbar.getBoundingClientRect().top);
+		let toolbarTop = (roomybookmarkstoolbar.PersonalToolbar.offsetTop > 0 ? roomybookmarkstoolbar.PersonalToolbar.offsetTop : null) ?? Math.round(roomybookmarkstoolbar.PersonalToolbar.getBoundingClientRect().top);
 		let y = Math.abs(e.clientY - toolbarTop);
 		if (roomybookmarkstoolbar.lastY) {
 			if (y > roomybookmarkstoolbar.lastY) {
