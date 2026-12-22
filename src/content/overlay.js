@@ -356,7 +356,9 @@ const roomybookmarkstoolbar = {
 				this.cssStr += '#PersonalToolbar{opacity:0.4; transition: opacity ' + opacityTimeLong + 's linear ' + opacityTime + 's !important;} #navigator-toolbox > #PersonalToolbar:hover {opacity:1; transition:opacity !important}';
 			}
 			if (iconSize != 16) {
+				// Firefox sizes the favicon via the inner .toolbarbutton-icon-image, so resize both it and its wrapper
 				this.cssStr += '.bookmark-item > .toolbarbutton-icon{width:' + iconSize + 'px !important;height:' + iconSize + 'px !important}';
+				this.cssStr += '.bookmark-item > .toolbarbutton-icon > .toolbarbutton-icon-image{width:' + iconSize + 'px !important;height:' + iconSize + 'px !important}';
 			}
 			if (userWidthEnabled) {
 				this.cssStr += '.bookmark-item{max-width: ' + userWidth + 'px !important}';
