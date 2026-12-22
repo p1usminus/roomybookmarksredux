@@ -70,7 +70,7 @@ const roomybookmarkstoolbar = {
 	},
 
 	observe: function (subject, topic, data) {
-		if (topic == "nsPref:changed") {
+		if (topic == "nsPref:changed" && data != 'height') {	//'height' is multirow()'s own cache, not a user setting
 			roomybookmarkstoolbar.optionsHandler();
 		} else {
 			return;
@@ -312,7 +312,7 @@ const roomybookmarkstoolbar = {
 			}
 
 			let height = heightOrig * rows;
-			this.branch.setIntPref('height', heightOrig);  // why?
+			this.branch.setIntPref('height', heightOrig);  //cache for the iconSize fallback above; observe() ignores this pref
 
 			PlacesToolbar.style.maxHeight = height + 'px';
 			this.PersonalToolbar.style.maxHeight = height + 'px';
