@@ -52,6 +52,12 @@ const roomybookmarkstoolbar = {
 	PersonalToolbar: null,		//PersonalToolbar HTML id?
 	lastY: null,				//Vertical distance from toolbar?
 
+	MPSEventHandler: function (e) {
+		if (["customizationui-widget-panel", "placesContext"].includes(e.target.id)) {
+			roomybookmarkstoolbar["on" + e.type]();
+		}
+	},
+
 	register: function () {
 		this.branch = Services.prefs.getBranch("extensions.roomybookmarkstoolbar.");
 		this.branch.addObserver("", this, false);
@@ -222,7 +228,6 @@ const roomybookmarkstoolbar = {
 		const backButton = document.getElementById("back-button");
 		const menuButton = document.getElementById("PanelUI-menu-button");
 		const mainPopupSet = document.getElementById("mainPopupSet");
-		let MPSEventHandler = (e) => {if(["customizationui-widget-panel","placesContext"].includes(e.target.id)) this["on" + e.type]();};
 
 		let E, H, P, T = type ? (E = "mouseenter", H = this.onMouseOver, P = "popupshown", void 0) :
 			(E = "mouseleave", H = this.onMouseOutput, P = "popuphidden", toolbox)
@@ -231,12 +236,12 @@ const roomybookmarkstoolbar = {
 				autoHideZoneNav	? navBar : void 0,		autoHideZoneMenu	? toolbarmenubar : void 0,	autoHideZoneBackButton ? backButton : void 0,
 				autoHideZoneTab	? TabsToolbar : void 0,	autoHideZoneButton	? rbtlibbutton : void 0,	autoHideZoneMenuButton ? menuButton : void 0])
 				.forEach(e => e?.addEventListener(E, H, false));
-			try { mainPopupSet.addEventListener(P, MPSEventHandler, false); } catch (e) { }
+			try { mainPopupSet.addEventListener(P, this.MPSEventHandler, false); } catch (e) { }
 		} else {
 			roomybookmarkstoolbar.mouseMoveListenerhandler(false);
 			[toolbox, PersonalToolbar, navBar, toolbarmenubar, TabsToolbar, rbtlibbutton, backButton, menuButton]
 				.forEach(e => e?.removeEventListener(E, H, false));
-			try { mainPopupSet.removeEventListener(P, MPSEventHandler, false); } catch (e) { }
+			try { mainPopupSet.removeEventListener(P, this.MPSEventHandler, false); } catch (e) { }
 		}
 	},
 
