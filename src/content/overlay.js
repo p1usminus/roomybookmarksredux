@@ -152,7 +152,7 @@ const roomybookmarkstoolbar = {
 			const toolbox = document.getElementById("navigator-toolbox");
 			roomybookmarkstoolbar.mouseMoveListenerhandler(true);
 
-			if (e.target == toolbox) roomybookmarkstoolbar.timeOutHide = setTimeout(roomybookmarkstoolbar.hideHandler, 100);
+			if (e.target == toolbox) roomybookmarkstoolbar.timeOutHide = setTimeout(() => roomybookmarkstoolbar.hideHandler(), 100);
 		}
 	},
 
@@ -253,7 +253,7 @@ const roomybookmarkstoolbar = {
 			if (autoHideBar && !BBonNewTab) {
 				roomybookmarkstoolbar.autohide = true;
 				roomybookmarkstoolbar.popup = false;
-				setTimeout(roomybookmarkstoolbar.hideHandler, 1000);
+				setTimeout(() => roomybookmarkstoolbar.hideHandler(), 1000);
 				toolbarVisible = false;
 				roomybookmarkstoolbar.moveListener = false;
 				roomybookmarkstoolbar.hideBarTime = this.branch.getIntPref('autoHideBarTime') * 1000 + 250;
@@ -287,7 +287,7 @@ const roomybookmarkstoolbar = {
 
 			// When bookmarks bar collapsed- height = 0px. Make it visible in 800 ms.
 			if (this.PersonalToolbar.collapsed) {
-				setTimeout(roomybookmarkstoolbar.hideBookmarksBar, 800);
+				setTimeout(() => roomybookmarkstoolbar.hideBookmarksBar(), 800);
 			}
 
 			const bookmarkItem = document.querySelectorAll("#PlacesToolbar toolbarbutton.bookmark-item"); // get snapshot of bookmark items, some objects outside #PlacesToolbar have the same class name
