@@ -351,7 +351,7 @@ const roomybookmarkstoolbar = {
 			const opacityTimeLong = this.branch.getIntPref('opacityTimeLong');
 			const userWidth = Math.max(this.branch.getIntPref('userWidth'), iconSize);		//We cannot set 0px as width (bookmarks bar will collapse)
 
-			if (this.cssStr !== 'null') {
+			if (this.cssStr) {
 				this.styleService('string', this.cssStr, true)
 			}
 
@@ -378,7 +378,7 @@ const roomybookmarkstoolbar = {
 
 			this.styleService('string', this.cssStr)
 		} else {
-			if (this.cssStr !== 'null') {
+			if (this.cssStr) {
 				this.styleService('string', this.cssStr, true)
 			}
 		}
