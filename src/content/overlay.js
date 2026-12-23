@@ -327,7 +327,7 @@ const roomybookmarkstoolbar = {
 		}
 
 		if (change && !multirowBar) {
-			PlacesToolbar.style.minHeight = heightOrig + 'px';
+			PlacesToolbar.style.removeProperty('min-height');
 			PlacesToolbar.style.removeProperty('max-height');
 			if (this.PersonalToolbar) {
 				this.PersonalToolbar.style.removeProperty('--rbt-anim-time');
