@@ -19,7 +19,8 @@ document.getElementById('placesContext').addEventListener('popupshowing', event 
   const menuitem = document.getElementById('rbtChangeColor');
   
   if (separator && menuitem) {
-    let onToolbar = event.target.triggerNode?.parentNode?.id === "PlacesToolbarItems";
+    const triggerNode = event.target.triggerNode;
+    let onToolbar = triggerNode?.parentNode?.id === "PlacesToolbarItems" && triggerNode.classList.contains("bookmark-item");
     
     separator.hidden = !onToolbar;
     menuitem.hidden = !onToolbar;
