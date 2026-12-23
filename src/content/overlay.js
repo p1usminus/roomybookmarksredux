@@ -509,10 +509,10 @@ const roomybookmarkstoolbar = {
 			if (!roomybookmarkstoolbarGlobals.colorCSS) this.setColor();
 
 			//favicon 
-			let defaultFavicon = (await fetchIconForSpec(PlacesUtils.favicons.defaultFavicon.spec))?.data;
+			let defaultFavicon = null;
+			try { defaultFavicon = (await fetchIconForSpec(PlacesUtils.favicons.defaultFavicon.spec))?.data; } catch (e) { console.log(e); }
 			for (const node of document.querySelectorAll("#PlacesToolbar toolbarbutton.bookmark-item")) {
-				if (node.image &&
-					(await fetchIconForSpec(node.image))?.data == defaultFavicon) node.setAttribute('rbtdf', '');
+				if (node.image && await isDefaultFavicon(node.image, defaultFavicon)) node.setAttribute('rbtdf', '');
 			}
 
 			//After customisation colors are wiped
@@ -529,17 +529,26 @@ const roomybookmarkstoolbar = {
 					for (const node of mutation.addedNodes) {
 						if (node.classList?.contains("bookmark-item") && node.tagName == "toolbarbutton") {
 							node._placesNode ? node.setAttribute('rbtid', node._placesNode.bookmarkGuid) : '';
-							if (node.image && (await fetchIconForSpec(node.image))?.data == defaultFavicon) node.setAttribute('rbtdf', '');
+							if (node.image && await isDefaultFavicon(node.image, defaultFavicon)) node.setAttribute('rbtdf', '');
 						}
 					}
 					if (mutation.type === 'attributes') { //firefox update favicon by remove then re-set 'image'
-						if (mutation.target.image && (await fetchIconForSpec(mutation.target.image))?.data == defaultFavicon) mutation.target.setAttribute('rbtdf', '');
+						if (mutation.target.image && await isDefaultFavicon(mutation.target.image, defaultFavicon)) mutation.target.setAttribute('rbtdf', '');
 						else if (mutation.target.hasAttribute('rbtdf')) mutation.target.removeAttribute('rbtdf');
 					}
 				}
 			};
 			const observer = new MutationObserver(callback);
 			observer.observe(PlacesToolbar, config);
+		}
+
+		async function isDefaultFavicon(spec, defaultFavicon) {
+			if (!defaultFavicon) return false;
+			try {
+				return (await fetchIconForSpec(spec))?.data == defaultFavicon;
+			} catch (e) {
+				return false;
+			}
 		}
 
 		function fetchIconForSpec(spec) { //took from mozilla's test file
