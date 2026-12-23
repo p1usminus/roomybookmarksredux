@@ -1,10 +1,6 @@
 ﻿const roomybookmarkstoolbarColor = {
 	branch: null,
 	onLoad: function() {
-		document.getElementById("colorText").value = document.getElementById("colorTextButton").value;
-		document.getElementById("colorBac").value = document.getElementById("colorBacButton").value;
-
-
 		document.getElementById("title").value = window.arguments[0].inn.title;
 		document.getElementById("url").value = window.arguments[0].inn.url
 
@@ -24,25 +20,22 @@
 
 	colorChanged: function(event, object) {
 		if(event.target.type=="text") {
-			if(object == 'text') {
-				document.getElementById("colorTextButton").value = event.target.value;
-			}
-			if(object == 'background') {document.getElementById("colorBacButton").value = event.target.value;}
-			if(!validateColor(event.target.value)) {
-				alert('Please enter a valid HEX color')
-				if(object == 'text') {document.getElementById("colorText").value = ''}
-				if(object == 'background') {document.getElementById("colorBac").value = ''}
-						document.getElementById("colorTextButton").value = document.getElementById("colorText").value;
-						document.getElementById("colorBacButton").value = document.getElementById("colorBac").value;
+			if(this.validateColor(event.target.value)) {
+				let hex = event.target.value && event.target.value[0] != '#' ? '#' + event.target.value : event.target.value;
+				if(object == 'text') {
+					document.getElementById("colorTextButton").value = hex;
+				}
+				if(object == 'background') {document.getElementById("colorBacButton").value = hex;}
 			}
 	}
-		function validateColor(colorStr) {
-		return colorStr.match(/^#[a-f0-9]{6}$/i) !== null || colorStr == '';
-		}
 		if(event.target.type=="color") {
 			if(object == 'text') {document.getElementById("colorText").value = event.target.value;}
 			if(object == 'background') {document.getElementById("colorBac").value = event.target.value;}
 		}
+	},
+
+	validateColor: function(colorStr) {
+		return colorStr.match(/^#?[a-f0-9]{6}$/i) !== null || colorStr == '';
 	},
 
 	clearColor: function() {
@@ -52,6 +45,12 @@
 
 	onOk: function() {
 		let rbtdata = {id:window.arguments[0].inn.id, textcolor:document.getElementById("colorText").value, backgroundcolor:document.getElementById("colorBac").value};
+		if (rbtdata.textcolor && rbtdata.textcolor[0] != '#') { rbtdata.textcolor = '#' + rbtdata.textcolor; }
+		if (rbtdata.backgroundcolor && rbtdata.backgroundcolor[0] != '#') { rbtdata.backgroundcolor = '#' + rbtdata.backgroundcolor; }
+		if (!this.validateColor(rbtdata.textcolor) || !this.validateColor(rbtdata.backgroundcolor)) {
+			alert('Please enter a valid HEX color');
+			return;
+		}
 		if ((!rbtdata.textcolor && !rbtdata.backgroundcolor) || (rbtdata.textcolor == '' && rbtdata.backgroundcolor == '')) {
 			this.db(rbtdata, 'clearColor');
 			window.close();

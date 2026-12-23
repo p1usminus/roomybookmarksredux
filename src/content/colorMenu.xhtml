@@ -10,16 +10,16 @@
 		<hbox align="center" ><label value="Title: "/><html:input type="text" id="title" readonly="true" size="55"/></hbox>
 		<hbox align="center" ><label value="URL:  "/><html:input type="text" id="url" readonly="true" size="55"/></hbox>
 		<html:fieldset>
-		<html:legend>Select color (HEX)</html:legend>
+		<html:legend style='margin-top:8px'>Select color (HEX); # = optional; empty field = default color</html:legend>
 		<label value="Text:"/>
 			<hbox align="center">
 		<html:input type="text" id="colorText" value="" style='width:165px'/>
-		<html:input type="color" id="colorTextButton" value="#ffffff" style='width:165px'/>
+		<html:input type="color" id="colorTextButton" value="" style='width:165px'/>
 			</hbox>
-		<label value="Background (empty = no background):"/>
+		<label value="Background:"/>
 			<hbox align="center">
 		<html:input type="text" id="colorBac" value="" style='width:165px'/>
-		<html:input type="color" id="colorBacButton" value="#ffffff" style='width:165px'/>
+		<html:input type="color" id="colorBacButton" value="" style='width:165px'/>
 			</hbox>
 		</html:fieldset>
 	</vbox>
