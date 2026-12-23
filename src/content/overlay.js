@@ -52,6 +52,7 @@ const roomybookmarkstoolbar = {
 	timeOutHide: null,			//Timer for autohide
 	PersonalToolbar: null,		//PersonalToolbar HTML id?
 	lastY: null,				//Vertical distance from toolbar?
+	cancelHideListener: null,	//Single mousemove listener used to cancel autohide
 
 	MPSEventHandler: function (e) {
 		if (["customizationui-widget-panel", "placesContext"].includes(e.target.id)) {
@@ -115,13 +116,17 @@ const roomybookmarkstoolbar = {
 				toolbarVisible = true;
 				roomybookmarkstoolbar.setVisibility();
 
-				document.addEventListener('mousemove', function cancelHide(e) {
-					if(!document.getElementById("navigator-toolbox").contains(e.target)) {
-						roomybookmarkstoolbar.hovered = false;
-						roomybookmarkstoolbar.hideHandler();
-						document.removeEventListener('mousemove', cancelHide);
-					}
-				});
+				if (!roomybookmarkstoolbar.cancelHideListener) {
+					roomybookmarkstoolbar.cancelHideListener = function cancelHide(e) {
+						if(!document.getElementById("navigator-toolbox").contains(e.target)) {
+							roomybookmarkstoolbar.hovered = false;
+							roomybookmarkstoolbar.hideHandler();
+							document.removeEventListener('mousemove', roomybookmarkstoolbar.cancelHideListener);
+							roomybookmarkstoolbar.cancelHideListener = null;
+						}
+					};
+					document.addEventListener('mousemove', roomybookmarkstoolbar.cancelHideListener);
+				}
 				if (typeof document.getElementById('PlacesToolbar')._placesView == 'undefined') {
 					await PlacesToolbarHelper._resetView();
 				}
