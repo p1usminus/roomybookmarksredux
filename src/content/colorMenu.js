@@ -52,8 +52,7 @@
 			return;
 		}
 		if ((!rbtdata.textcolor && !rbtdata.backgroundcolor) || (rbtdata.textcolor == '' && rbtdata.backgroundcolor == '')) {
-			this.db(rbtdata, 'clearColor');
-			window.close();
+			this.db(rbtdata, 'clearColor', function () {window.close();});
 			return;
 		}
 		this.db(rbtdata, 'saveData',  function () {window.close();});
@@ -142,6 +141,7 @@
 				handleCompletion: function(aReason) {
 					statement.finalize();
 					try { dbConn.asyncClose(); } catch(e) {}
+					callback();
 				}
 			});
 		}
