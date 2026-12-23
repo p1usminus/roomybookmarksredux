@@ -585,22 +585,17 @@ const roomybookmarkstoolbar = {
 		dbConn.executeSimpleSQL("create table if not exists colors (id TEXT NOT NULL PRIMARY KEY, textcolor TEXT, backgroundcolor TEXT)");
 
 		try {
-			let canClose;
-			let promise = new Promise(resolve => {
-				canClose = resolve;
-			});
+			const p = [];
 			const statement = dbConn.createStatement("SELECT * FROM colors");
 			statement.executeAsync({
-				handleResult: async function (aResultSet) {
-					let p = [];
+				handleResult: function (aResultSet) {
 					for (let row = aResultSet.getNextRow(); row; row = aResultSet.getNextRow()) {
 						p.push(setColor(row.getResultByName("id"), row.getResultByName("textcolor"), row.getResultByName("backgroundcolor")));
 					}
-					Promise.allSettled(p).then(canClose);
 				},
 				handleCompletion: async function (aResultSet) {
 					statement.finalize();
-					await promise;
+					await Promise.allSettled(p);
 					roomybookmarkstoolbarGlobals.colorCSS += '}';
 					roomybookmarkstoolbar.styleService('string', roomybookmarkstoolbarGlobals.colorCSS);
 					try { dbConn.asyncClose(); } catch (e) { console.log(e) }
