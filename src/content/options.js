@@ -98,7 +98,6 @@
 		this.userWidth();
 		this.autoHideZone();
 		this.resizeOptions();
-		Preferences.forceEnableInstantApply();
 	},
 };
 
