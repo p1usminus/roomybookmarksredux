@@ -97,7 +97,6 @@
 		this.topOnPage();
 		this.userWidth();
 		this.autoHideZone();
-		this.location();
 		this.resizeOptions();
 		Preferences.forceEnableInstantApply();
 	},
