@@ -48,7 +48,7 @@
 		if (rbtdata.textcolor && rbtdata.textcolor[0] != '#') { rbtdata.textcolor = '#' + rbtdata.textcolor; }
 		if (rbtdata.backgroundcolor && rbtdata.backgroundcolor[0] != '#') { rbtdata.backgroundcolor = '#' + rbtdata.backgroundcolor; }
 		if (!this.validateColor(rbtdata.textcolor) || !this.validateColor(rbtdata.backgroundcolor)) {
-			alert('Please enter a valid HEX color');
+			Services.prompt.alert(window, 'Roomy Bookmarks Toolbar', 'Please enter a valid HEX color');
 			return;
 		}
 		if ((!rbtdata.textcolor && !rbtdata.backgroundcolor) || (rbtdata.textcolor == '' && rbtdata.backgroundcolor == '')) {
@@ -59,7 +59,7 @@
 	},
 
 	deleteDB: function() {
-		if (confirm('Do you want to delete all changes?')) {
+		if (Services.prompt.confirm(window, 'Roomy Bookmarks Toolbar', 'Do you want to delete all changes?')) {
 			this.db('', 'deleteDB');
 		}
 	},
