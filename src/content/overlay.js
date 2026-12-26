@@ -486,8 +486,7 @@ const roomybookmarkstoolbar = {
 		await PlacesToolbarHelper.init(); // wait until bookmarks bar has loaded
 		try { gBrowser.addProgressListener(progressListener); } catch(e) { };
 		const PersonalToolbar = document.getElementById('PersonalToolbar');
-		const bookmarkItem = document.querySelectorAll("#PlacesToolbar toolbarbutton.bookmark-item");
-		if (PersonalToolbar && bookmarkItem.length >= 0) {
+		if (PersonalToolbar) {
 
 			this.PersonalToolbar = PersonalToolbar;
 			this.userStyle();
