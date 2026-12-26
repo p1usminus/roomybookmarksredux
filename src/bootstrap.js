@@ -100,12 +100,12 @@ async function startup(data, reason) {
   if (reason === ADDON_UPGRADE || reason === ADDON_DOWNGRADE) {
     showRestartNotifcation("upgraded", window);
     return;
-  } else if (reason === ADDON_ENABLE && window.document.getElementById('roomybookmarkstoolbar')) {
+  } else if (reason === ADDON_ENABLE) {
     showRestartNotifcation("re-enabled", window);
     return;
   }
 
-  if (reason === ADDON_INSTALL || (reason === ADDON_ENABLE && !window.document.getElementById('roomybookmarkstoolbar'))) {
+  if (reason === ADDON_INSTALL) {
     const enumerator = Services.wm.getEnumerator(null);
     while (enumerator.hasMoreElements()) {
       let win = enumerator.getNext();
