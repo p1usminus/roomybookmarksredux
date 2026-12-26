@@ -516,7 +516,7 @@ const roomybookmarkstoolbar = {
 
 			//After customisation colors are wiped
 			const PlacesToolbar = document.getElementById('PlacesToolbar');
-			PlacesToolbar.addEventListener("contextmenu", (event) => { if (event.target.classList.contains("bookmark-item")) roomybookmarkstoolbar.id = event.target._placesNode; }, false);
+			PlacesToolbar.addEventListener("contextmenu", (event) => { if (event.target.classList.contains("bookmark-item") && event.target._placesNode) roomybookmarkstoolbar.id = event.target._placesNode; }, false);
 
 			for (const node of document.querySelectorAll("#PlacesToolbar toolbarbutton.bookmark-item")) {
 				node._placesNode ? node.setAttribute('rbtid', node._placesNode.bookmarkGuid) : '';
@@ -642,6 +642,7 @@ const roomybookmarkstoolbar = {
 	},
 
 	openColorMenu: function () {
+		if (!roomybookmarkstoolbar.id) return;
 		const isBookmark = PlacesUtils.nodeIsBookmark(roomybookmarkstoolbar.id);
 		const isFolder = (PlacesUtils.nodeIsFolder ?? PlacesUtils.nodeIsFolderOrShortcut)(roomybookmarkstoolbar.id);
 		
