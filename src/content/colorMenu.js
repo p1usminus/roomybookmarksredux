@@ -69,48 +69,54 @@
 
 		let file = new FileUtils.File(PathUtils.join(PathUtils.profileDir, "roomybookmarkstoolbar.sqlite"));
 		let dbConn = Services.storage.openDatabase(file);
-		Services.prefs.setBoolPref("extensions.roomybookmarkstoolbar.DBcreated", true);
 		dbConn.executeSimpleSQL("create table if not exists colors (id TEXT NOT NULL PRIMARY KEY, textcolor TEXT, backgroundcolor TEXT)");
 
 		if (DBevent == 'saveData') {
 			let list = new Array();
-				let statement = dbConn.createStatement("SELECT * FROM colors");
-				statement.executeAsync({
-					handleResult: function(aResultSet) {
-								for (let row = aResultSet.getNextRow(); row; row = aResultSet.getNextRow()) {
-								if (row.getResultByName("id") == data.id) {
-									list.push(row.getResultByName("id"))
-								}
+			let statement = dbConn.createStatement("SELECT * FROM colors");
+			statement.executeAsync({
+				handleResult: function(aResultSet) {
+							for (let row = aResultSet.getNextRow(); row; row = aResultSet.getNextRow()) {
+							if (row.getResultByName("id") == data.id) {
+								list.push(row.getResultByName("id"))
 							}
-					},
-					handleCompletion: function(aReason) {
-						statement.finalize();
-						if (list[0]) {
-							let statement = dbConn.createStatement("UPDATE colors set textcolor = :textcolor, backgroundcolor = :backgroundcolor where id = :id");
-							statement.params.id = data.id;
-							statement.params.textcolor = data.textcolor;
-							statement.params.backgroundcolor = data.backgroundcolor;
-							statement.executeAsync({
-								handleCompletion: function(aReason) {
-									statement.finalize();
-									callback();
-								}   
-							});
-						} else {
-							let statement = dbConn.createStatement("INSERT INTO colors VALUES(:id, :textcolor, :backgroundcolor)");
-							statement.params.id = data.id;
-							statement.params.textcolor = data.textcolor;
-							statement.params.backgroundcolor = data.backgroundcolor;
-							statement.executeAsync({
-								handleCompletion: function(aReason) {
-									statement.finalize();
-									callback();
-								}   
-							});
 						}
-						try { dbConn.asyncClose();} catch(e) {} 
-					}   
-				});
+				},
+				handleCompletion: function(aReason) {
+					statement.finalize();
+					if (list[0]) {
+						let statement = dbConn.createStatement("UPDATE colors set textcolor = :textcolor, backgroundcolor = :backgroundcolor where id = :id");
+						statement.params.id = data.id;
+						statement.params.textcolor = data.textcolor;
+						statement.params.backgroundcolor = data.backgroundcolor;
+						statement.executeAsync({
+							handleCompletion: function(aReason) {
+								statement.finalize();
+								if (aReason === Ci.mozIStorageStatementCallback.REASON_FINISHED) {
+									Services.prefs.setBoolPref("extensions.roomybookmarkstoolbar.DBcreated", true);
+								}
+								try { dbConn.asyncClose(); } catch(e) {}
+								callback();
+							}   
+						});
+					} else {
+						let statement = dbConn.createStatement("INSERT INTO colors VALUES(:id, :textcolor, :backgroundcolor)");
+						statement.params.id = data.id;
+						statement.params.textcolor = data.textcolor;
+						statement.params.backgroundcolor = data.backgroundcolor;
+						statement.executeAsync({
+							handleCompletion: function(aReason) {
+								statement.finalize();
+								if (aReason === Ci.mozIStorageStatementCallback.REASON_FINISHED) {
+									Services.prefs.setBoolPref("extensions.roomybookmarkstoolbar.DBcreated", true);
+								}
+								try { dbConn.asyncClose(); } catch(e) {}
+								callback();
+							}   
+						});
+					}
+				}   
+			});
 		}
 
 		if (DBevent == 'getData') {
