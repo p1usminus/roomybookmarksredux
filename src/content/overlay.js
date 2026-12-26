@@ -251,7 +251,7 @@ const roomybookmarkstoolbar = {
 		}
 	},
 
-	autoHideBookmarksBar: function (change) {
+	autoHideBookmarksBar: function () {
 		const autoHideBar = this.branch.getBoolPref('autoHideBar');
 		const BBonNewTab = this.branch.getBoolPref('BBonNewTab');
 
