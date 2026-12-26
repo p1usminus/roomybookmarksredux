@@ -598,26 +598,22 @@ const roomybookmarkstoolbar = {
 		const dbConn = Services.storage.openDatabase(dbFile);
 		dbConn.executeSimpleSQL("create table if not exists colors (id TEXT NOT NULL PRIMARY KEY, textcolor TEXT, backgroundcolor TEXT)");
 
-		try {
-			const p = [];
-			const statement = dbConn.createStatement("SELECT * FROM colors");
-			statement.executeAsync({
-				handleResult: function (aResultSet) {
-					for (let row = aResultSet.getNextRow(); row; row = aResultSet.getNextRow()) {
-						p.push(setColor(row.getResultByName("id"), row.getResultByName("textcolor"), row.getResultByName("backgroundcolor")));
-					}
-				},
-				handleCompletion: async function (aResultSet) {
-					statement.finalize();
-					await Promise.allSettled(p);
-					roomybookmarkstoolbarGlobals.colorCSS += '}';
-					roomybookmarkstoolbar.styleService('string', roomybookmarkstoolbarGlobals.colorCSS);
-					try { dbConn.asyncClose(); } catch (e) { console.log(e) }
+		const p = [];
+		const statement = dbConn.createStatement("SELECT * FROM colors");
+		statement.executeAsync({
+			handleResult: function (aResultSet) {
+				for (let row = aResultSet.getNextRow(); row; row = aResultSet.getNextRow()) {
+					p.push(setColor(row.getResultByName("id"), row.getResultByName("textcolor"), row.getResultByName("backgroundcolor")));
 				}
-			});
-
-		} finally {
-		}
+			},
+			handleCompletion: async function (aResultSet) {
+				statement.finalize();
+				await Promise.allSettled(p);
+				roomybookmarkstoolbarGlobals.colorCSS += '}';
+				roomybookmarkstoolbar.styleService('string', roomybookmarkstoolbarGlobals.colorCSS);
+				try { dbConn.asyncClose(); } catch (e) { console.log(e) }
+			}
+		});
 
 		async function setColor(id, texColor, bacColor) {
 			if (await PlacesUtils.bookmarks.fetch(id).then(r => {
