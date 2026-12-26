@@ -1,5 +1,4 @@
 content	roomybookmarkstoolbar	content/
-content roomybookmarkstoolbar	content/	contentaccessible=yes
 
 locale	roomybookmarkstoolbar	en	locale/en/
 locale	roomybookmarkstoolbar	de	locale/de/
