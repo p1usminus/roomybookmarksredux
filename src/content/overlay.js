@@ -163,7 +163,7 @@ const roomybookmarkstoolbar = {
 	},
 
 	onMouseMove: function (e) {
-		if (e.target == document.getElementById("PanelUI-button")) return;
+		if (e.target == document.getElementById("PanelUI-menu-button")) return;
 
 		if (roomybookmarkstoolbar.PersonalToolbar.collapsed || !roomybookmarkstoolbar.autohide) {
 			roomybookmarkstoolbar.mouseMoveListenerhandler(false);
