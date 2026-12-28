@@ -2,15 +2,8 @@
   function pref(name, value) {
     let branch = Services.prefs.getBranch("");
     let defaultBranch = Services.prefs.getDefaultBranch("");
-    if (defaultBranch.getPrefType(name) == Services.prefs.PREF_INVALID) {
-      // Only use the default branch if it doesn't already have the pref set.
-      // If there is already a pref with this value on the default branch, the
-      // extension wants to override a built-in value.
-      branch = defaultBranch;
-    } else if (defaultBranch.prefHasUserValue(name)) {
-      // If a pref already has a user-set value it proper type
-      // will be returned (not PREF_INVALID). In that case keep the user's
-      // value and overwrite the default.
+    if (defaultBranch.getPrefType(name) == Services.prefs.PREF_INVALID || defaultBranch.prefHasUserValue(name)) {
+      // No default yet, or the user already has a value: write to the default branch so the default is updated while the user's value is preserved.
       branch = defaultBranch;
     }
 
