@@ -9,6 +9,18 @@ const { CustomizableUI } = cuiModule;
 
 let Globals = {};
 
+let documentObserver = {
+  observe(document) {
+    const window = document.ownerGlobal ?? document.documentGlobal;
+    if (document.createXULElement && window) {
+      if (window.location.origin + window.location.pathname == "chrome://browser/content/browser.xhtml") {
+        window.roomybookmarkstoolbarGlobals = Globals;
+        Services.scriptloader.loadSubScript("chrome://roomybookmarkstoolbar/content/overlay.js", window);
+      }
+    }
+  }
+};
+
 /**
  * restartApplication: Restarts the application, keeping it in
  * safe mode if it is already in safe mode.
@@ -124,20 +136,7 @@ async function startup(data, reason) {
     }
   }
 
-  (async function () {
-    let documentObserver = {
-      observe(document) {
-        const window = document.ownerGlobal ?? document.documentGlobal;
-        if (document.createXULElement && window) {
-          if (window.location.origin + window.location.pathname == "chrome://browser/content/browser.xhtml") {
-            window.roomybookmarkstoolbarGlobals = Globals;
-            Services.scriptloader.loadSubScript("chrome://roomybookmarkstoolbar/content/overlay.js", window);
-          }
-        }
-      }
-    };
-    Services.obs.addObserver(documentObserver, "chrome-document-loaded");
-  })();
+  Services.obs.addObserver(documentObserver, "chrome-document-loaded");
 
   const addon = await AddonManager.getAddonByID(data.id);
 
@@ -150,14 +149,13 @@ async function startup(data, reason) {
 }
 
 function shutdown(data, reason) {
+  Services.obs.removeObserver(documentObserver, "chrome-document-loaded");
+  CustomizableUI.destroyWidget('rbtlibbutton');
+
   const window = Services.wm.getMostRecentWindow('navigator:browser');
   if (reason === ADDON_DISABLE) {
     showRestartNotifcation("disabled", window);
-    return;
   } else if (reason === ADDON_UNINSTALL) {
     showRestartNotifcation("uninstalled", window);
-    return;
   }
-
-  CustomizableUI.destroyWidget('rbtlibbutton');
 }
