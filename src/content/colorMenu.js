@@ -4,7 +4,7 @@
 		document.getElementById("title").value = window.arguments[0].inn.title;
 		document.getElementById("url").value = window.arguments[0].inn.url
 
-		let rbtdatas = {id:window.arguments[0].inn.id,}
+		const rbtdatas = {id:window.arguments[0].inn.id,}
 		this.db(rbtdatas, 'getData',  function (data) {
 			if(data[0]) {
 				document.getElementById("colorText").value = data[0];
@@ -21,7 +21,7 @@
 	colorChanged: function(event, object) {
 		if(event.target.type=="text") {
 			if(this.validateColor(event.target.value)) {
-				let hex = event.target.value && event.target.value[0] != '#' ? '#' + event.target.value : event.target.value;
+				const hex = event.target.value && event.target.value[0] != '#' ? '#' + event.target.value : event.target.value;
 				if(object == 'text') {
 					document.getElementById("colorTextButton").value = hex;
 				}
@@ -44,7 +44,7 @@
 	},
 
 	onOk: function() {
-		let rbtdata = {id:window.arguments[0].inn.id, textcolor:document.getElementById("colorText").value, backgroundcolor:document.getElementById("colorBac").value};
+		const rbtdata = {id:window.arguments[0].inn.id, textcolor:document.getElementById("colorText").value, backgroundcolor:document.getElementById("colorBac").value};
 		if (rbtdata.textcolor && rbtdata.textcolor[0] != '#') { rbtdata.textcolor = '#' + rbtdata.textcolor; }
 		if (rbtdata.backgroundcolor && rbtdata.backgroundcolor[0] != '#') { rbtdata.backgroundcolor = '#' + rbtdata.backgroundcolor; }
 		if (!this.validateColor(rbtdata.textcolor) || !this.validateColor(rbtdata.backgroundcolor)) {
@@ -67,13 +67,13 @@
 	db: function(data, DBevent, callback) {
 		const { FileUtils } = ChromeUtils.importESModule("resource://gre/modules/FileUtils.sys.mjs");
 
-		let file = new FileUtils.File(PathUtils.join(PathUtils.profileDir, "roomybookmarkstoolbar.sqlite"));
-		let dbConn = Services.storage.openDatabase(file);
+		const file = new FileUtils.File(PathUtils.join(PathUtils.profileDir, "roomybookmarkstoolbar.sqlite"));
+		const dbConn = Services.storage.openDatabase(file);
 		dbConn.executeSimpleSQL("create table if not exists colors (id TEXT NOT NULL PRIMARY KEY, textcolor TEXT, backgroundcolor TEXT)");
 
 		if (DBevent == 'saveData') {
-			let list = new Array();
-			let statement = dbConn.createStatement("SELECT * FROM colors");
+			const list = [];
+			const statement = dbConn.createStatement("SELECT * FROM colors");
 			statement.executeAsync({
 				handleResult: function(aResultSet) {
 							for (let row = aResultSet.getNextRow(); row; row = aResultSet.getNextRow()) {
@@ -85,7 +85,7 @@
 				handleCompletion: function(aReason) {
 					statement.finalize();
 					if (list[0]) {
-						let statement = dbConn.createStatement("UPDATE colors set textcolor = :textcolor, backgroundcolor = :backgroundcolor where id = :id");
+						const statement = dbConn.createStatement("UPDATE colors set textcolor = :textcolor, backgroundcolor = :backgroundcolor where id = :id");
 						statement.params.id = data.id;
 						statement.params.textcolor = data.textcolor;
 						statement.params.backgroundcolor = data.backgroundcolor;
@@ -100,7 +100,7 @@
 							}   
 						});
 					} else {
-						let statement = dbConn.createStatement("INSERT INTO colors VALUES(:id, :textcolor, :backgroundcolor)");
+						const statement = dbConn.createStatement("INSERT INTO colors VALUES(:id, :textcolor, :backgroundcolor)");
 						statement.params.id = data.id;
 						statement.params.textcolor = data.textcolor;
 						statement.params.backgroundcolor = data.backgroundcolor;
@@ -120,11 +120,11 @@
 		}
 
 		if (DBevent == 'getData') {
-			let list = new Array();
-			let statement = dbConn.createStatement("SELECT * FROM colors");
+			const list = [];
+			const statement = dbConn.createStatement("SELECT * FROM colors");
 			statement.executeAsync({
 				handleResult: function(aResultSet) {
-					let newHistoryString = "";
+					const newHistoryString = "";
 						for (let row = aResultSet.getNextRow(); row; row = aResultSet.getNextRow()) {
 							if (row.getResultByName("id") == data.id) {
 								list.push(row.getResultByName("textcolor"))
@@ -141,7 +141,7 @@
 		}
 
 		if (DBevent == 'clearColor') {
-			let statement = dbConn.createStatement("DELETE FROM colors WHERE id = :id");
+			const statement = dbConn.createStatement("DELETE FROM colors WHERE id = :id");
 			statement.params.id = data.id;
 			statement.executeAsync({
 				handleCompletion: function(aReason) {
@@ -155,7 +155,7 @@
 		if (DBevent == 'deleteDB') {	
 				Services.prefs.setBoolPref("extensions.roomybookmarkstoolbar.DBcreated", false);
 
-				let statement = dbConn.createStatement("DELETE FROM colors");
+				const statement = dbConn.createStatement("DELETE FROM colors");
 				statement.executeAsync({
 					handleCompletion: function(aReason) {
 						statement.finalize();
