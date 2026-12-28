@@ -71,100 +71,60 @@
 		const dbConn = Services.storage.openDatabase(file);
 		dbConn.executeSimpleSQL("create table if not exists colors (id TEXT NOT NULL PRIMARY KEY, textcolor TEXT, backgroundcolor TEXT)");
 
-		if (DBevent == 'saveData') {
-			const list = [];
-			const statement = dbConn.createStatement("SELECT * FROM colors");
+		// One statement: bind params, stream rows to onRow, then finalize + close.
+		const run = (sql, params, onRow, onDone) => {
+			const statement = dbConn.createStatement(sql);
+			if (params) {
+				for (const [key, value] of Object.entries(params)) {
+					statement.params[key] = value;
+				}
+			}
 			statement.executeAsync({
 				handleResult: function(aResultSet) {
-							for (let row = aResultSet.getNextRow(); row; row = aResultSet.getNextRow()) {
-							if (row.getResultByName("id") == data.id) {
-								list.push(row.getResultByName("id"))
-							}
-						}
+					for (let row = aResultSet.getNextRow(); row; row = aResultSet.getNextRow()) {
+						if (onRow) onRow(row);
+					}
 				},
 				handleCompletion: function(aReason) {
 					statement.finalize();
-					if (list[0]) {
-						const statement = dbConn.createStatement("UPDATE colors set textcolor = :textcolor, backgroundcolor = :backgroundcolor where id = :id");
-						statement.params.id = data.id;
-						statement.params.textcolor = data.textcolor;
-						statement.params.backgroundcolor = data.backgroundcolor;
-						statement.executeAsync({
-							handleCompletion: function(aReason) {
-								statement.finalize();
-								if (aReason === Ci.mozIStorageStatementCallback.REASON_FINISHED) {
-									Services.prefs.setBoolPref("extensions.roomybookmarkstoolbar.DBcreated", true);
-								}
-								try { dbConn.asyncClose(); } catch(e) {}
-								callback();
-							}   
-						});
-					} else {
-						const statement = dbConn.createStatement("INSERT INTO colors VALUES(:id, :textcolor, :backgroundcolor)");
-						statement.params.id = data.id;
-						statement.params.textcolor = data.textcolor;
-						statement.params.backgroundcolor = data.backgroundcolor;
-						statement.executeAsync({
-							handleCompletion: function(aReason) {
-								statement.finalize();
-								if (aReason === Ci.mozIStorageStatementCallback.REASON_FINISHED) {
-									Services.prefs.setBoolPref("extensions.roomybookmarkstoolbar.DBcreated", true);
-								}
-								try { dbConn.asyncClose(); } catch(e) {}
-								callback();
-							}   
-						});
-					}
-				}   
+					try { dbConn.asyncClose(); } catch(e) {}
+					if (onDone) onDone(aReason);
+				}
 			});
+		};
+
+		if (DBevent == 'saveData') {
+			run("INSERT OR REPLACE INTO colors VALUES(:id, :textcolor, :backgroundcolor)",
+				{ id: data.id, textcolor: data.textcolor, backgroundcolor: data.backgroundcolor },
+				null,
+				(aReason) => {
+					if (aReason === Ci.mozIStorageStatementCallback.REASON_FINISHED) {
+						Services.prefs.setBoolPref("extensions.roomybookmarkstoolbar.DBcreated", true);
+					}
+					callback();
+				});
 		}
 
 		if (DBevent == 'getData') {
 			const list = [];
-			const statement = dbConn.createStatement("SELECT * FROM colors");
-			statement.executeAsync({
-				handleResult: function(aResultSet) {
-					const newHistoryString = "";
-						for (let row = aResultSet.getNextRow(); row; row = aResultSet.getNextRow()) {
-							if (row.getResultByName("id") == data.id) {
-								list.push(row.getResultByName("textcolor"))
-								list.push(row.getResultByName("backgroundcolor"))
-								callback(list)
-							}
-						}
-				},
-				handleCompletion: function(aReason) {
-					statement.finalize();
-					dbConn.asyncClose();
-				}   
+			run("SELECT * FROM colors", null, (row) => {
+				if (row.getResultByName("id") == data.id) {
+					list.push(row.getResultByName("textcolor"));
+					list.push(row.getResultByName("backgroundcolor"));
+				}
+			}, () => {
+				if (list.length) callback(list);
 			});
 		}
 
 		if (DBevent == 'clearColor') {
-			const statement = dbConn.createStatement("DELETE FROM colors WHERE id = :id");
-			statement.params.id = data.id;
-			statement.executeAsync({
-				handleCompletion: function(aReason) {
-					statement.finalize();
-					try { dbConn.asyncClose(); } catch(e) {}
-					callback();
-				}
-			});
+			run("DELETE FROM colors WHERE id = :id", { id: data.id }, null, () => callback());
 		}
 
-		if (DBevent == 'deleteDB') {	
-				Services.prefs.setBoolPref("extensions.roomybookmarkstoolbar.DBcreated", false);
-
-				const statement = dbConn.createStatement("DELETE FROM colors");
-				statement.executeAsync({
-					handleCompletion: function(aReason) {
-						statement.finalize();
-						dbConn.asyncClose();
-						window.close();
-					}}
-				);
-
-			}
+		if (DBevent == 'deleteDB') {
+			Services.prefs.setBoolPref("extensions.roomybookmarkstoolbar.DBcreated", false);
+			run("DELETE FROM colors", null, null, () => window.close());
+		}
 	},
 };
 
