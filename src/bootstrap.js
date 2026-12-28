@@ -40,6 +40,9 @@ function restartApplication() {
 }
 
 function showRestartNotifcation(verb, window) {
+  if (!window?.PopupNotifications) {
+    return;
+  }
   window.PopupNotifications._currentNotifications.shift();
   window.PopupNotifications.show(
     window.gBrowser.selectedBrowser,
