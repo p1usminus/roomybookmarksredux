@@ -616,6 +616,9 @@ const roomybookmarkstoolbar = {
 		});
 
 		async function setColor(id, texColor, bacColor) {
+			const hex = /^#[a-f0-9]{6}$/i;
+			if (texColor && !hex.test(texColor)) texColor = '';
+			if (bacColor && !hex.test(bacColor)) bacColor = '';
 			if (await PlacesUtils.bookmarks.fetch(id).then(r => {
 				if (r?.parentGuid == "toolbar_____") return true;
 				try {
@@ -633,8 +636,8 @@ const roomybookmarkstoolbar = {
 			})) {
 				let colorCSS = '';
 				colorCSS += '#personal-bookmarks toolbarbutton.bookmark-item[rbtid="' + id + '"] {' + '\n';
-				if (texColor != '') colorCSS += ' color: ' + texColor + '!important;' + '\n';
-				if (bacColor != '') colorCSS += ' background-color:' + bacColor + '!important;' + '\n';
+				if (texColor) colorCSS += ' color: ' + texColor + '!important;' + '\n';
+				if (bacColor) colorCSS += ' background-color:' + bacColor + '!important;' + '\n';
 				colorCSS += ' border-radius: 6px;' + '\n' + '}' + '\n';
 				roomybookmarkstoolbarGlobals.colorCSS += colorCSS;
 			}
