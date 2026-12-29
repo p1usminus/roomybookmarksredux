@@ -8,6 +8,7 @@ try {
 const { CustomizableUI } = cuiModule;
 
 let Globals = {};
+let restartNotification;
 
 let documentObserver = {
   observe(document) {
@@ -55,8 +56,8 @@ function showRestartNotifcation(verb, window) {
   if (!window?.PopupNotifications) {
     return;
   }
-  window.PopupNotifications._currentNotifications.shift();
-  window.PopupNotifications.show(
+  restartNotification?.dismiss();
+  restartNotification = window.PopupNotifications.show(
     window.gBrowser.selectedBrowser,
     'addon-install-restart',
     'Roomy Bookmarks Toolbar has been ' + verb + ', but a restart is required to ' + ((verb == 'upgraded' || verb == 'installed') || verb == 're-enabled' ? 'enable' : 'remove') + ' add-on functionality.',
