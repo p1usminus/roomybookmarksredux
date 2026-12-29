@@ -84,6 +84,55 @@ function showRestartNotifcation(verb, window) {
   );
 }
 
+// One-time move of bookmark colours from the old SQLite DB to a JSON file.
+// The .sqlite.bak file is the flag: once the DB is moved aside, this is a no-op.
+async function migrateColors() {
+  if (typeof IOUtils === "undefined" || typeof PathUtils === "undefined") {
+    Cu.importGlobalProperties(["IOUtils", "PathUtils"]);
+  }
+
+  const dbPath = PathUtils.join(PathUtils.profileDir, "roomybookmarkstoolbar.sqlite");
+  const jsonPath = PathUtils.join(PathUtils.profileDir, "roomybookmarkstoolbar.json");
+  if (!(await IOUtils.exists(dbPath))) {
+    return;
+  }
+
+  const { FileUtils } = ChromeUtils.importESModule("resource://gre/modules/FileUtils.sys.mjs");
+  const dbConn = Services.storage.openDatabase(new FileUtils.File(dbPath));
+  try {
+    // A previous run may have written the JSON but failed to move the DB aside.
+    if (!(await IOUtils.exists(jsonPath))) {
+      dbConn.executeSimpleSQL("create table if not exists colors (id TEXT NOT NULL PRIMARY KEY, textcolor TEXT, backgroundcolor TEXT)");
+      const colors = {};
+      await new Promise(resolve => {
+        const statement = dbConn.createStatement("SELECT * FROM colors");
+        statement.executeAsync({
+          handleResult(aResultSet) {
+            for (let row = aResultSet.getNextRow(); row; row = aResultSet.getNextRow()) {
+              colors[row.getResultByName("id")] = {
+                textcolor: row.getResultByName("textcolor") || "",
+                backgroundcolor: row.getResultByName("backgroundcolor") || "",
+              };
+            }
+          },
+          handleCompletion() {
+            statement.finalize();
+            resolve();
+          },
+        });
+      });
+      if (Object.keys(colors).length) {
+        await IOUtils.writeJSON(jsonPath, colors, { tmpPath: jsonPath + ".tmp" });
+      }
+    }
+  } finally {
+    try { dbConn.close(); } catch (e) { console.log(e); }
+  }
+
+  // Keep the old DB as a backup so downgrading still sees the colours.
+  await IOUtils.move(dbPath, dbPath + ".bak");
+}
+
 function install(data, reason) {
   if (reason === ADDON_INSTALL) {
     Services.prefs.setBoolPref("extensions.roomybookmarkstoolbar.hide_warning", true);
@@ -98,6 +147,13 @@ function uninstall() { }
 
 async function startup(data, reason) {
   Services.scriptloader.loadSubScript("chrome://roomybookmarkstoolbar/content/prefs.js", {}, 'UTF-8');
+
+  // Remove obsolete pref for SQLite DB
+  if (Services.prefs.prefHasUserValue("extensions.roomybookmarkstoolbar.DBcreated")) {
+    Services.prefs.clearUserPref("extensions.roomybookmarkstoolbar.DBcreated");
+  }
+
+  try { await migrateColors(); } catch (e) { console.log(e); }
 
   try {
     CustomizableUI.createWidget({

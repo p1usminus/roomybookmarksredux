@@ -561,69 +561,52 @@ const roomybookmarkstoolbar = {
 		}
 	},
 
-	setColor: function () {
-		const { FileUtils } = ChromeUtils.importESModule("resource://gre/modules/FileUtils.sys.mjs");
-		
+	async setColor() {
 		if (roomybookmarkstoolbarGlobals.colorCSS) {
 			this.styleService('string', roomybookmarkstoolbarGlobals.colorCSS, true);
+			roomybookmarkstoolbarGlobals.colorCSS = '';
 		}
-		//If user not set colors, or delete db - stop
-		if (!this.branch.getBoolPref('DBcreated')) {
-			const file = new FileUtils.File(PathUtils.join(PathUtils.profileDir, "roomybookmarkstoolbar.sqlite"));
-			try { file.remove(false); } catch (e) { console.log(e) }
-			return;
-		}
-		
-		roomybookmarkstoolbarGlobals.colorCSS = '';
-		roomybookmarkstoolbarGlobals.colorCSS += '@-moz-document url(chrome://browser/content/browser.xhtml) {' + '\n';
 
-		const dbFile = new FileUtils.File(PathUtils.join(PathUtils.profileDir, "roomybookmarkstoolbar.sqlite"));
-		const dbConn = Services.storage.openDatabase(dbFile);
-		dbConn.executeSimpleSQL("create table if not exists colors (id TEXT NOT NULL PRIMARY KEY, textcolor TEXT, backgroundcolor TEXT)");
+		const colorsPath = PathUtils.join(PathUtils.profileDir, "roomybookmarkstoolbar.json");
+		if (!(await IOUtils.exists(colorsPath))) return;
 
-		const p = [];
-		const statement = dbConn.createStatement("SELECT * FROM colors");
-		statement.executeAsync({
-			handleResult: function (aResultSet) {
-				for (let row = aResultSet.getNextRow(); row; row = aResultSet.getNextRow()) {
-					p.push(setColor(row.getResultByName("id"), row.getResultByName("textcolor"), row.getResultByName("backgroundcolor")));
-				}
-			},
-			handleCompletion: async function (aResultSet) {
-				statement.finalize();
-				await Promise.allSettled(p);
-				roomybookmarkstoolbarGlobals.colorCSS += '}';
-				roomybookmarkstoolbar.styleService('string', roomybookmarkstoolbarGlobals.colorCSS);
-				try { dbConn.asyncClose(); } catch (e) { console.log(e) }
+		let colors;
+		try { colors = await IOUtils.readJSON(colorsPath); } catch (e) { console.log(e); return; }
+
+		let colorCSS = '';
+		let removed = false;
+		for (const [id, color] of Object.entries(colors)) {
+			const css = await setColor(id, color.textcolor, color.backgroundcolor);
+			if (css === null) {
+				//Bookmark no longer exists - drop its colours
+				delete colors[id];
+				removed = true;
+			} else {
+				colorCSS += css;
 			}
-		});
+		}
+		if (removed) {
+			if (Object.keys(colors).length) await IOUtils.writeJSON(colorsPath, colors, { tmpPath: colorsPath + ".tmp" });
+			else await IOUtils.remove(colorsPath, { ignoreAbsent: true });
+		}
+
+		if (!colorCSS) return;
+		roomybookmarkstoolbarGlobals.colorCSS = '@-moz-document url(chrome://browser/content/browser.xhtml) {' + '\n' + colorCSS + '}';
+		this.styleService('string', roomybookmarkstoolbarGlobals.colorCSS);
 
 		async function setColor(id, texColor, bacColor) {
 			const hex = /^#[a-f0-9]{6}$/i;
 			if (texColor && !hex.test(texColor)) texColor = '';
 			if (bacColor && !hex.test(bacColor)) bacColor = '';
-			if (await PlacesUtils.bookmarks.fetch(id).then(r => {
-				if (r?.parentGuid == "toolbar_____") return true;
-				try {
-					if (!r) {
-						let statement = dbConn.createStatement("DELETE FROM colors WHERE id = :id");
-						statement.params.id = id;
-						statement.executeAsync({
-							handleCompletion: function(aReason) {
-								statement.finalize();
-							}
-						});
-					}
-				} catch (e) { console.log(e) }
-				return false;
-			})) {
-				let colorCSS = '';
-				colorCSS += '#personal-bookmarks toolbarbutton.bookmark-item[rbtid="' + id + '"] {' + '\n';
-				if (texColor) colorCSS += ' color: ' + texColor + '!important;' + '\n';
-				if (bacColor) colorCSS += ' background-color:' + bacColor + '!important;' + '\n';
-				colorCSS += ' border-radius: 6px;' + '\n' + '}' + '\n';
-				roomybookmarkstoolbarGlobals.colorCSS += colorCSS;
-			}
+			const bookmark = await PlacesUtils.bookmarks.fetch(id).catch(() => null);
+			if (!bookmark) return null;
+			if (bookmark.parentGuid != "toolbar_____") return '';
+			let colorCSS = '';
+			colorCSS += '#personal-bookmarks toolbarbutton.bookmark-item[rbtid="' + id + '"] {' + '\n';
+			if (texColor) colorCSS += ' color: ' + texColor + '!important;' + '\n';
+			if (bacColor) colorCSS += ' background-color:' + bacColor + '!important;' + '\n';
+			colorCSS += ' border-radius: 6px;' + '\n' + '}' + '\n';
+			return colorCSS;
 		}
 	},
 
