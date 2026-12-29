@@ -53,6 +53,7 @@ const roomybookmarkstoolbar = {
 	PersonalToolbar: null,		//PersonalToolbar HTML id?
 	lastY: null,				//Vertical distance from toolbar?
 	cancelHideListener: null,	//Single mousemove listener used to cancel autohide
+	registeredCss: [],			//Stylesheets loaded by registerCss, so unRegisterCss can't drift
 
 	MPSEventHandler: function (e) {
 		if (["customizationui-widget-panel", "placesContext"].includes(e.target.id)) {
@@ -431,27 +432,8 @@ const roomybookmarkstoolbar = {
 	},
 
 	unRegisterCss: function () {
-		this.styleService('file', 'base', true);
-		this.styleService('file', 'main', true);
-		this.styleService('file', 'fullscreen', true);
-		this.styleService('file', 'mousehover', true);
-		this.styleService('file', 'hideFoldersNames', true);
-		this.styleService('file', 'hideNoFaviconNames', true);
-		this.styleService('file', 'hideFolderIcons', true);
-		this.styleService('file', 'hideNoFavicon', true);
-		this.styleService('file', 'hideBookmarksIcons', true);
-		this.styleService('file', 'multirowBar', true);
-		this.styleService('file', 'top', true);
-		this.styleService('file', 'overPage', true);
-
-		this.styleService('file', 'spacing-0', true);
-		this.styleService('file', 'spacing-1', true);
-		this.styleService('file', 'spacing-2', true);
-		this.styleService('file', 'spacing-3', true);
-		this.styleService('file', 'spacing-4', true);
-
-		this.styleService('file', 'location-1', true);
-		this.styleService('file', 'location-2', true);
+		for (const name of this.registeredCss) this.styleService('file', name, true);
+		this.registeredCss = [];
 	},
 
 	registerCss: function () {
@@ -462,23 +444,24 @@ const roomybookmarkstoolbar = {
 		const hideBookmarksName = this.branch.getBoolPref('hideBookmarksName');
 		const hideBookmarksIcons = this.branch.getBoolPref('hideBookmarksIcons');
 		const location = this.branch.getIntPref('location');
+		const reg = name => { this.registeredCss.push(name); this.styleService('file', name); };
 
-		this.styleService('file', 'main');
-		this.styleService('file', 'fullscreen');
+		reg('main');
+		reg('fullscreen');
 
-		if (hideFoldersNames) { this.styleService('file', 'hideFoldersNames'); }
-		if (hideNoFaviconNames) { this.styleService('file', 'hideNoFaviconNames'); }
-		if (hideFolderIcons && !hideFoldersNames) { this.styleService('file', 'hideFolderIcons'); }
-		if (hideDefaultIcons && !hideNoFaviconNames) { this.styleService('file', 'hideNoFavicon'); }
-		if (hideBookmarksName) { this.styleService('file', 'base'); }
-		if (hideBookmarksIcons && !hideBookmarksName) { this.styleService('file', 'hideBookmarksIcons'); }
+		if (hideFoldersNames) { reg('hideFoldersNames'); }
+		if (hideNoFaviconNames) { reg('hideNoFaviconNames'); }
+		if (hideFolderIcons && !hideFoldersNames) { reg('hideFolderIcons'); }
+		if (hideDefaultIcons && !hideNoFaviconNames) { reg('hideNoFavicon'); }
+		if (hideBookmarksName) { reg('base'); }
+		if (hideBookmarksIcons && !hideBookmarksName) { reg('hideBookmarksIcons'); }
 
-		if (this.branch.getBoolPref('mousehover')) { this.styleService('file', 'mousehover'); }
-		if (this.branch.getBoolPref('bookmarksAboveTab')) { this.styleService('file', 'top'); }
-		if (this.branch.getBoolPref('overPage')) { this.styleService('file', 'overPage'); }
+		if (this.branch.getBoolPref('mousehover')) { reg('mousehover'); }
+		if (this.branch.getBoolPref('bookmarksAboveTab')) { reg('top'); }
+		if (this.branch.getBoolPref('overPage')) { reg('overPage'); }
 
-		this.styleService('file', 'spacing-' + this.branch.getIntPref('spacing'));
-		if (location != 0) { this.styleService('file', 'location-' + location); }
+		reg('spacing-' + this.branch.getIntPref('spacing'));
+		if (location != 0) { reg('location-' + location); }
 	},
 
 	startUpMainCheck: async function () {
