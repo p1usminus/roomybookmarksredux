@@ -1,4 +1,8 @@
+(function () {
 if (!document.getElementById('placesContext')) throw 'overlay.js not in place';
+if (window.roomybookmarkstoolbar) return; // already running in this window
+const Globals = window.roomybookmarkstoolbarGlobals;
+
 const doc = new window.DOMParser().parseFromSafeString(`
 	<!DOCTYPE box SYSTEM "chrome://roomybookmarkstoolbar/locale/overlay.dtd">
 	<box xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
@@ -10,8 +14,14 @@ const doc = new window.DOMParser().parseFromSafeString(`
 			insertafter="rbtSeparator"/>
 	</box>
     `,"application/xml");
+// One AbortController per window; abort() removes every DOM/window listener added with its signal.
+const abortController = new AbortController();
+const signal = abortController.signal;
+
+document.getElementById('rbtSeparator')?.remove(); // left over from a pre-restartless version
+document.getElementById('rbtChangeColor')?.remove();
 document.getElementById('placesContext_delete').after(...doc.querySelector("box").children);
-document.getElementById('rbtChangeColor').addEventListener('command', _ => { roomybookmarkstoolbar.openColorMenu() });
+document.getElementById('rbtChangeColor').addEventListener('command', _ => { roomybookmarkstoolbar.openColorMenu() }, { signal });
 
 // Restrict colour context menu entry to bookmark items on main toolbar only
 document.getElementById('placesContext').addEventListener('popupshowing', event => {
@@ -25,7 +35,7 @@ document.getElementById('placesContext').addEventListener('popupshowing', event 
     separator.hidden = !onToolbar;
     menuitem.hidden = !onToolbar;
   }
-});
+}, { signal });
 
 let toolbarVisible = true;
 
@@ -42,7 +52,6 @@ const progressListener = {
 
 const roomybookmarkstoolbar = {
 	branch: null,				//Pref system
-	cssStr: null,				//CSS string for user style
 	colorCSS: null,				//CSS string for bookmarks color
 	hovered: null,				//Autohide if mouse on browser panel- not hide
 	popup: null,				//Autohide if popup open- not hide bookmrks bar
@@ -54,6 +63,9 @@ const roomybookmarkstoolbar = {
 	lastY: null,				//Vertical distance from toolbar?
 	cancelHideListener: null,	//Single mousemove listener used to cancel autohide
 	registeredCss: [],			//Stylesheets loaded by registerCss, so unRegisterCss can't drift
+	destroyed: false,			//Set by teardown; in-flight async work checks it
+	timers: new Set(),			//Timer ids other than timeOutHide, so teardown can clear them
+	mutationObserver: null,		//PlacesToolbar observer
 
 	MPSEventHandler: function (e) {
 		if (["customizationui-widget-panel", "placesContext"].includes(e.target.id)) {
@@ -66,10 +78,34 @@ const roomybookmarkstoolbar = {
 		this.branch.addObserver("", this, false);
 	},
 
-	unregister: function () {
-		this.branch.removeObserver("", this);
-		window.removeEventListener("beforecustomization", roomybookmarkstoolbar.onBeforeCustomise, false);
-		window.removeEventListener("aftercustomization", roomybookmarkstoolbar.onAfterCustomise, false);
+	// Removes everything this window's overlay added. Called on window unload and by bootstrap shutdown.
+	teardown: function () {
+		if (this.destroyed) return;
+		this.destroyed = true;
+		abortController.abort();
+		try { this.branch?.removeObserver("", this); } catch (e) { }
+		try { gBrowser.removeProgressListener(progressListener); } catch (e) { }
+		this.mutationObserver?.disconnect();
+		clearTimeout(this.timeOutHide);
+		for (const id of this.timers) clearTimeout(id);
+		this.timers.clear();
+
+		document.getElementById('rbtSeparator')?.remove();
+		document.getElementById('rbtChangeColor')?.remove();
+		const PlacesToolbar = document.getElementById('PlacesToolbar');
+		PlacesToolbar?.style.removeProperty('min-height');
+		PlacesToolbar?.style.removeProperty('max-height');
+		if (this.PersonalToolbar) {
+			this.PersonalToolbar.style.removeProperty('--rbt-anim-time');
+			this.PersonalToolbar.style.removeProperty('max-height');
+			if (this.autohide) this.hideBookmarksBar(false);
+		}
+		for (const node of document.querySelectorAll("#PlacesToolbar toolbarbutton.bookmark-item")) {
+			node.removeAttribute('rbtid');
+			node.removeAttribute('rbtdf');
+		}
+		delete window.roomybookmarkstoolbar;
+		delete window.roomybookmarkstoolbarGlobals;
 	},
 
 	observe: function (subject, topic, data) {
@@ -81,6 +117,7 @@ const roomybookmarkstoolbar = {
 	},
 
 	styleService: function (type, object, unregister) {
+		if (unregister !== true && this.destroyed) return;	//don't register after teardown
 		const styleSheet = Cc['@mozilla.org/content/style-sheet-service;1'].getService(Ci.nsIStyleSheetService);
 		let styleURI;
 		if (type == 'file') {
@@ -89,10 +126,13 @@ const roomybookmarkstoolbar = {
 		if (type == 'string') {
 			styleURI = Services.io.newURI("data:text/css," + encodeURIComponent(object), null, null);
 		}
+		const sheets = Globals.registeredSheets ??= new Set();
 		if (unregister === true) {
 			if (styleSheet.sheetRegistered(styleURI, styleSheet.USER_SHEET)) { styleSheet.unregisterSheet(styleURI, styleSheet.USER_SHEET); }
+			sheets.delete(styleURI.spec);
 		} else {
 			if (!styleSheet.sheetRegistered(styleURI, styleSheet.USER_SHEET)) { styleSheet.loadAndRegisterSheet(styleURI, styleSheet.USER_SHEET); }
+			sheets.add(styleURI.spec);
 		}
 	},
 
@@ -126,7 +166,7 @@ const roomybookmarkstoolbar = {
 							roomybookmarkstoolbar.cancelHideListener = null;
 						}
 					};
-					document.addEventListener('mousemove', roomybookmarkstoolbar.cancelHideListener);
+					document.addEventListener('mousemove', roomybookmarkstoolbar.cancelHideListener, { signal });
 				}
 				if (typeof document.getElementById('PlacesToolbar')._placesView == 'undefined') {
 					await PlacesToolbarHelper._resetView();
@@ -211,7 +251,7 @@ const roomybookmarkstoolbar = {
 		const toolbox = document.getElementById("navigator-toolbox");
 
 		if (on && !roomybookmarkstoolbar.moveListener) {
-			toolbox.addEventListener("mousemove", roomybookmarkstoolbar.onMouseMove, false);
+			toolbox.addEventListener("mousemove", roomybookmarkstoolbar.onMouseMove, { signal });
 			roomybookmarkstoolbar.moveListener = true;
 		} else if (!on) {
 			toolbox.removeEventListener("mousemove", roomybookmarkstoolbar.onMouseMove, false);
@@ -239,14 +279,14 @@ const roomybookmarkstoolbar = {
 		let E, H, P, T = type ? (E = "mouseenter", H = this.onMouseOver, P = "popupshown", void 0) :
 			(E = "mouseleave", H = this.onMouseOutput, P = "popuphidden", toolbox)
 		if (register) {
-			(autoHideZoneAll ? [toolbox] : [PersonalToolbar, T,
+			(autoHideZoneAll ? [toolbox] : [this.PersonalToolbar, T,
 				autoHideZoneNav	? navBar : void 0,		autoHideZoneMenu	? toolbarmenubar : void 0,	autoHideZoneBackButton ? backButton : void 0,
 				autoHideZoneTab	? TabsToolbar : void 0,	autoHideZoneButton	? rbtlibbutton : void 0,	autoHideZoneMenuButton ? menuButton : void 0])
-				.forEach(e => e?.addEventListener(E, H, false));
-			try { mainPopupSet.addEventListener(P, this.MPSEventHandler, false); } catch (e) { }
+				.forEach(e => e?.addEventListener(E, H, { signal }));
+			try { mainPopupSet.addEventListener(P, this.MPSEventHandler, { signal }); } catch (e) { }
 		} else {
 			roomybookmarkstoolbar.mouseMoveListenerhandler(false);
-			[toolbox, PersonalToolbar, navBar, toolbarmenubar, TabsToolbar, rbtlibbutton, backButton, menuButton]
+			[toolbox, this.PersonalToolbar, navBar, toolbarmenubar, TabsToolbar, rbtlibbutton, backButton, menuButton]
 				.forEach(e => e?.removeEventListener(E, H, false));
 			try { mainPopupSet.removeEventListener(P, this.MPSEventHandler, false); } catch (e) { }
 		}
@@ -260,7 +300,8 @@ const roomybookmarkstoolbar = {
 			if (autoHideBar && !BBonNewTab) {
 				roomybookmarkstoolbar.autohide = true;
 				roomybookmarkstoolbar.popup = false;
-				setTimeout(() => roomybookmarkstoolbar.hideHandler(), 1000);
+				const timer = setTimeout(() => { roomybookmarkstoolbar.timers.delete(timer); roomybookmarkstoolbar.hideHandler(); }, 1000);
+				roomybookmarkstoolbar.timers.add(timer);
 				toolbarVisible = false;
 				roomybookmarkstoolbar.moveListener = false;
 				roomybookmarkstoolbar.hideBarTime = this.branch.getIntPref('autoHideBarTime') * 1000 + 250;
@@ -294,7 +335,8 @@ const roomybookmarkstoolbar = {
 
 			// When bookmarks bar collapsed- height = 0px. Make it visible in 800 ms.
 			if (this.PersonalToolbar.collapsed) {
-				setTimeout(() => roomybookmarkstoolbar.hideBookmarksBar(), 800);
+				const timer = setTimeout(() => { roomybookmarkstoolbar.timers.delete(timer); roomybookmarkstoolbar.hideBookmarksBar(); }, 800);
+				roomybookmarkstoolbar.timers.add(timer);
 			}
 
 			const bookmarkItem = document.querySelectorAll("#PlacesToolbar toolbarbutton.bookmark-item"); // get snapshot of bookmark items, some objects outside #PlacesToolbar have the same class name
@@ -328,8 +370,8 @@ const roomybookmarkstoolbar = {
 
 			PlacesToolbar.style.minHeight = (fixedHeight ? height : heightOrig) + 'px';
 
-			window.addEventListener("beforecustomization", roomybookmarkstoolbar.onBeforeCustomise, false);
-			window.addEventListener("aftercustomization", roomybookmarkstoolbar.onAfterCustomise, false);
+			window.addEventListener("beforecustomization", roomybookmarkstoolbar.onBeforeCustomise, { signal });
+			window.addEventListener("aftercustomization", roomybookmarkstoolbar.onAfterCustomise, { signal });
 		}
 
 		if (change && !multirowBar) {
@@ -358,35 +400,35 @@ const roomybookmarkstoolbar = {
 			const opacityTimeLong = this.branch.getIntPref('opacityTimeLong');
 			const userWidth = Math.max(this.branch.getIntPref('userWidth'), iconSize);		//We cannot set 0px as width (bookmarks bar will collapse)
 
-			if (this.cssStr) {
-				this.styleService('string', this.cssStr, true)
+			if (Globals.cssStr) {
+				this.styleService('string', Globals.cssStr, true)
 			}
 
-			this.cssStr = '@-moz-document url(chrome://browser/content/browser.xhtml) {';
+			Globals.cssStr = '@-moz-document url(chrome://browser/content/browser.xhtml) {';
 
 			if (opacity) {
-				this.cssStr += '#PersonalToolbar{opacity:0.4; transition: opacity ' + opacityTimeLong + 's linear ' + opacityTime + 's !important;} #navigator-toolbox > #PersonalToolbar:hover {opacity:1; transition:opacity !important}';
+				Globals.cssStr += '#PersonalToolbar{opacity:0.4; transition: opacity ' + opacityTimeLong + 's linear ' + opacityTime + 's !important;} #navigator-toolbox > #PersonalToolbar:hover {opacity:1; transition:opacity !important}';
 			}
 			if (iconSize != 16) {
 				// Firefox sizes the favicon via the inner .toolbarbutton-icon-image, so resize both it and its wrapper
-				this.cssStr += '.bookmark-item > .toolbarbutton-icon{width:' + iconSize + 'px !important;height:' + iconSize + 'px !important}';
-				this.cssStr += '.bookmark-item > .toolbarbutton-icon > .toolbarbutton-icon-image{width:' + iconSize + 'px !important;height:' + iconSize + 'px !important}';
+				Globals.cssStr += '.bookmark-item > .toolbarbutton-icon{width:' + iconSize + 'px !important;height:' + iconSize + 'px !important}';
+				Globals.cssStr += '.bookmark-item > .toolbarbutton-icon > .toolbarbutton-icon-image{width:' + iconSize + 'px !important;height:' + iconSize + 'px !important}';
 			}
 			if (userWidthEnabled) {
-				this.cssStr += '.bookmark-item{max-width: ' + userWidth + 'px !important}';
+				Globals.cssStr += '.bookmark-item{max-width: ' + userWidth + 'px !important}';
 			}
 			if (folderMargin != 0) {
-				this.cssStr += '#personal-bookmarks #PlacesToolbar toolbarbutton.bookmark-item{margin-top: ' + folderMargin + 'px !important;margin-bottom: ' + folderMargin + 'px !important}'
+				Globals.cssStr += '#personal-bookmarks #PlacesToolbar toolbarbutton.bookmark-item{margin-top: ' + folderMargin + 'px !important;margin-bottom: ' + folderMargin + 'px !important}'
 			}
 			if (textSize != 100) {
-				this.cssStr += '#PersonalToolbar .toolbarbutton-text{font-size: ' + textSize + '% !important}';
+				Globals.cssStr += '#PersonalToolbar .toolbarbutton-text{font-size: ' + textSize + '% !important}';
 			}
-			this.cssStr += '}';
+			Globals.cssStr += '}';
 
-			this.styleService('string', this.cssStr)
+			this.styleService('string', Globals.cssStr)
 		} else {
-			if (this.cssStr) {
-				this.styleService('string', this.cssStr, true)
+			if (Globals.cssStr) {
+				this.styleService('string', Globals.cssStr, true)
 			}
 		}
 	},
@@ -467,6 +509,7 @@ const roomybookmarkstoolbar = {
 	startUpMainCheck: async function () {
 		if (typeof PlacesToolbarHelper == 'undefined') return;
 		await PlacesToolbarHelper.init(); // wait until bookmarks bar has loaded
+		if (this.destroyed) return;
 		try { gBrowser.addProgressListener(progressListener); } catch(e) { };
 		const PersonalToolbar = document.getElementById('PersonalToolbar');
 		if (PersonalToolbar) {
@@ -488,18 +531,19 @@ const roomybookmarkstoolbar = {
 				this.BBonNewTab();
 			}
 
-			if (!roomybookmarkstoolbarGlobals.colorCSS) this.setColor();
+			if (!Globals.colorCSS) this.setColor();
 
 			//favicon 
 			let defaultFavicon = null;
 			try { defaultFavicon = (await fetchIconForSpec(PlacesUtils.favicons.defaultFavicon.spec))?.data; } catch (e) { console.log(e); }
+			if (this.destroyed) return;
 			for (const node of document.querySelectorAll("#PlacesToolbar toolbarbutton.bookmark-item")) {
 				if (node.image && await isDefaultFavicon(node.image, defaultFavicon)) node.setAttribute('rbtdf', '');
 			}
 
 			//After customisation colors are wiped
 			const PlacesToolbar = document.getElementById('PlacesToolbar');
-			PlacesToolbar.addEventListener("contextmenu", (event) => { if (event.target.classList.contains("bookmark-item") && event.target._placesNode) roomybookmarkstoolbar.id = event.target._placesNode; }, false);
+			PlacesToolbar.addEventListener("contextmenu", (event) => { if (event.target.classList.contains("bookmark-item") && event.target._placesNode) roomybookmarkstoolbar.id = event.target._placesNode; }, { signal });
 
 			for (const node of document.querySelectorAll("#PlacesToolbar toolbarbutton.bookmark-item")) {
 				node._placesNode ? node.setAttribute('rbtid', node._placesNode.bookmarkGuid) : '';
@@ -520,8 +564,8 @@ const roomybookmarkstoolbar = {
 					}
 				}
 			};
-			const observer = new MutationObserver(callback);
-			observer.observe(PlacesToolbar, config);
+			this.mutationObserver = new MutationObserver(callback);
+			this.mutationObserver.observe(PlacesToolbar, config);
 		}
 
 		async function isDefaultFavicon(spec, defaultFavicon) {
@@ -562,9 +606,9 @@ const roomybookmarkstoolbar = {
 	},
 
 	async setColor() {
-		if (roomybookmarkstoolbarGlobals.colorCSS) {
-			this.styleService('string', roomybookmarkstoolbarGlobals.colorCSS, true);
-			roomybookmarkstoolbarGlobals.colorCSS = '';
+		if (Globals.colorCSS) {
+			this.styleService('string', Globals.colorCSS, true);
+			Globals.colorCSS = '';
 		}
 
 		const colorsPath = PathUtils.join(PathUtils.profileDir, "roomybookmarkstoolbar.json");
@@ -591,8 +635,8 @@ const roomybookmarkstoolbar = {
 		}
 
 		if (!colorCSS) return;
-		roomybookmarkstoolbarGlobals.colorCSS = '@-moz-document url(chrome://browser/content/browser.xhtml) {' + '\n' + colorCSS + '}';
-		this.styleService('string', roomybookmarkstoolbarGlobals.colorCSS);
+		Globals.colorCSS = '@-moz-document url(chrome://browser/content/browser.xhtml) {' + '\n' + colorCSS + '}';
+		this.styleService('string', Globals.colorCSS);
 
 		async function setColor(id, texColor, bacColor) {
 			const hex = /^#[a-f0-9]{6}$/i;
@@ -622,10 +666,17 @@ const roomybookmarkstoolbar = {
 	},
 }
 
-window.addEventListener("load", function load() {
+window.roomybookmarkstoolbar = roomybookmarkstoolbar;
+
+const init = function () {
 	roomybookmarkstoolbar.startUpMainCheck();
 	roomybookmarkstoolbar.register();
 	roomybookmarkstoolbar.registerCss();
-}, { once: true });
+};
 
-window.addEventListener("unload", function (event) { roomybookmarkstoolbar.unregister(); }, false);
+// browser.xhtml is already loaded when the addon is enabled/upgraded in a running window
+window.addEventListener("unload", () => roomybookmarkstoolbar.teardown(), { signal });
+if (document.readyState === "complete") init();
+else window.addEventListener("load", init, { once: true, signal });
+
+})();

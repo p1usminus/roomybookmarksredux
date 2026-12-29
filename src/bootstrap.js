@@ -7,82 +7,82 @@ try {
 }
 const { CustomizableUI } = cuiModule;
 
+const OVERLAY = "chrome://roomybookmarkstoolbar/content/overlay.js";
+const HIDE_WARNING_PREF = "extensions.roomybookmarkstoolbar.hide_warning";
+
 let Globals = {};
-let restartNotification;
+let addonId;
+
+function isBrowserWindow(win) {
+  try {
+    return win.location.origin + win.location.pathname == "chrome://browser/content/browser.xhtml";
+  } catch (e) {
+    return false;
+  }
+}
+
+function loadOverlay(window) {
+  if (window.roomybookmarkstoolbar) return; // already injected
+  window.roomybookmarkstoolbarGlobals = Globals;
+  Services.scriptloader.loadSubScript(OVERLAY, window);
+}
 
 let documentObserver = {
   observe(document) {
     const window = document.ownerGlobal ?? document.documentGlobal;
-    if (document.createXULElement && window) {
-      if (window.location.origin + window.location.pathname == "chrome://browser/content/browser.xhtml") {
-        window.roomybookmarkstoolbarGlobals = Globals;
-        Services.scriptloader.loadSubScript("chrome://roomybookmarkstoolbar/content/overlay.js", window);
-      }
+    if (document.createXULElement && window && isBrowserWindow(window)) {
+      loadOverlay(window);
     }
   }
 };
 
-/**
- * restartApplication: Restarts the application, keeping it in
- * safe mode if it is already in safe mode.
- */
-function restartApplication() {
-  const cancelQuit = Cc["@mozilla.org/supports-PRBool;1"].createInstance(
-    Ci.nsISupportsPRBool
-  );
-  Services.obs.notifyObservers(
-    cancelQuit,
-    "quit-application-requested",
-    "restart"
-  );
-  if (cancelQuit.data) {
-    // The quit request has been canceled.
-    return false;
+function forEachBrowserWindow(fn) {
+  for (const win of Services.wm.getEnumerator("navigator:browser")) {
+    try {
+      if (win.document.createXULElement && isBrowserWindow(win)) fn(win);
+    } catch (e) { }
   }
-  // if already in safe mode restart in safe mode
-  if (Services.appinfo.inSafeMode) {
-    Services.startup.restartInSafeMode(
-      Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart
-    );
-    return undefined;
-  }
-  Services.startup.quit(
-    Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart
-  );
-  return undefined;
 }
 
-function showRestartNotifcation(verb, window) {
-  if (!window?.PopupNotifications) {
-    return;
-  }
-  restartNotification?.dismiss();
-  restartNotification = window.PopupNotifications.show(
-    window.gBrowser.selectedBrowser,
-    'addon-install-restart',
-    'Roomy Bookmarks Toolbar has been ' + verb + ', but a restart is required to ' + ((verb == 'upgraded' || verb == 'installed') || verb == 're-enabled' ? 'enable' : 'remove') + ' add-on functionality.',
-    'addons-notification-icon',
-    {
-      label: 'Restart Now',
-      accessKey: 'R',
-      callback() {
-        restartApplication();
+function closeOwnDialogs() {
+  const dialogs = [];
+  for (const win of Services.wm.getEnumerator(null)) {
+    try {
+      const pathname = win.location.pathname;
+      if (win.location.href.startsWith("chrome://roomybookmarkstoolbar/content/") &&
+          (pathname.endsWith("/options.xhtml") || pathname.endsWith("/colorMenu.xhtml"))) {
+        dialogs.push(win);
       }
-    },
-    [{
-      label: 'Not Now',
-      accessKey: 'N',
-      callback: () => { },
-    }],
-    {
-      popupIconURL: 'chrome://roomybookmarkstoolbar/skin/addon-install-restart.svg',
-      persistent: false,
-      hideClose: true,
-      timeout: Date.now() + 30000,
-      removeOnDismissal: true
-    }
-  );
+    } catch (e) { }
+  }
+  for (const win of dialogs) { try { win.close(); } catch (e) { } }
 }
+
+// Stylesheets are per-process, not per window: registered by any window, unregistered only here.
+function unregisterAllSheets() {
+  const styleSheet = Cc['@mozilla.org/content/style-sheet-service;1'].getService(Ci.nsIStyleSheetService);
+  for (const spec of Globals.registeredSheets ?? []) {
+    const uri = Services.io.newURI(spec);
+    if (styleSheet.sheetRegistered(uri, styleSheet.USER_SHEET)) styleSheet.unregisterSheet(uri, styleSheet.USER_SHEET);
+  }
+  Globals.registeredSheets = new Set();
+  Globals.colorCSS = '';
+  Globals.cssStr = null;
+}
+
+function updateSignedState(addon) {
+  if (!addon) return;
+  addon.__AddonInternal__.signedState = Services.prefs.getBoolPref(HIDE_WARNING_PREF)
+    ? AddonManager.SIGNEDSTATE_NOT_REQUIRED
+    : AddonManager.SIGNEDSTATE_MISSING;
+}
+
+// Re-open about:addons to see the change; no browser restart needed.
+let hideWarningObserver = {
+  observe() {
+    AddonManager.getAddonByID(addonId).then(updateSignedState);
+  }
+};
 
 // One-time move of bookmark colours from the old SQLite DB to a JSON file.
 // The .sqlite.bak file is the flag: once the DB is moved aside, this is a no-op.
@@ -133,19 +133,10 @@ async function migrateColors() {
   await IOUtils.move(dbPath, dbPath + ".bak");
 }
 
-function install(data, reason) {
-  if (reason === ADDON_INSTALL) {
-    Services.prefs.setBoolPref("extensions.roomybookmarkstoolbar.hide_warning", true);
-  }
-  
-  const window = Services.wm.getMostRecentWindow('navigator:browser');
-  showRestartNotifcation("installed", window);
-  return;
-}
-
-function uninstall() { }
-
 async function startup(data, reason) {
+  addonId = data.id;
+  Globals = { registeredSheets: new Set(), colorCSS: '', cssStr: null };
+
   Services.scriptloader.loadSubScript("chrome://roomybookmarkstoolbar/content/prefs.js", {}, 'UTF-8');
 
   // Remove obsolete pref for SQLite DB
@@ -165,54 +156,31 @@ async function startup(data, reason) {
         toolbaritem.setAttribute('image', 'chrome://roomybookmarkstoolbar/skin/button32.png');
       }
     });
-  } catch (error) { }
+  } catch (error) { } // widget kept across an upgrade, so it already exists
 
-  const window = Services.wm.getMostRecentWindow('navigator:browser');
-
-  if (reason === ADDON_UPGRADE || reason === ADDON_DOWNGRADE) {
-    showRestartNotifcation("upgraded", window);
-    return;
-  } else if (reason === ADDON_ENABLE) {
-    showRestartNotifcation("re-enabled", window);
-    return;
-  }
-
-  if (reason === ADDON_INSTALL) {
-    const enumerator = Services.wm.getEnumerator(null);
-    while (enumerator.hasMoreElements()) {
-      let win = enumerator.getNext();
-
-      (async function (win) {
-        if (win.document.createXULElement) {
-          if (win.location.origin + win.location.pathname == "chrome://browser/content/browser.xhtml") {
-            (win.document.ownerGlobal ?? win.document.documentGlobal).roomybookmarkstoolbarGlobals = Globals;
-            Services.scriptloader.loadSubScript("chrome://roomybookmarkstoolbar/content/overlay.js", win.document.defaultView);
-          }
-        }
-      })(win);
-    }
-  }
-
+  forEachBrowserWindow(loadOverlay);
   Services.obs.addObserver(documentObserver, "chrome-document-loaded");
+  Services.prefs.addObserver(HIDE_WARNING_PREF, hideWarningObserver);
 
-  const addon = await AddonManager.getAddonByID(data.id);
-
-  AddonManager.getAddonByID(data.id).then(addon => {
-    Services.prefs.getBoolPref("extensions.roomybookmarkstoolbar.hide_warning") ?
-        addon.__AddonInternal__.signedState = AddonManager.SIGNEDSTATE_NOT_REQUIRED
-        : addon.__AddonInternal__.signedState = AddonManager.SIGNEDSTATE_MISSING;
-    }
-  );
+  AddonManager.getAddonByID(addonId).then(updateSignedState);
 }
 
 function shutdown(data, reason) {
   Services.obs.removeObserver(documentObserver, "chrome-document-loaded");
-  CustomizableUI.destroyWidget('rbtlibbutton');
+  Services.prefs.removeObserver(HIDE_WARNING_PREF, hideWarningObserver);
 
-  const window = Services.wm.getMostRecentWindow('navigator:browser');
-  if (reason === ADDON_DISABLE) {
-    showRestartNotifcation("disabled", window);
-  } else if (reason === ADDON_UNINSTALL) {
-    showRestartNotifcation("uninstalled", window);
+  // APP_SHUTDOWN is a Gecko bootstrap constant; guard in case the userChromeJS loader omits it.
+  if (typeof APP_SHUTDOWN === "undefined" || reason !== APP_SHUTDOWN) {
+    // Tear down every window first; the stylesheets they registered are shared.
+    forEachBrowserWindow(win => win.roomybookmarkstoolbar?.teardown());
+    unregisterAllSheets();
+    closeOwnDialogs();
+    Services.obs.notifyObservers(null, "startupcache-invalidate");
+  }
+
+  // Keep the widget on upgrade so the next startup's createWidget is a no-op and the
+  // user's toolbar position survives; destroyWidget on disable/uninstall removes the UI.
+  if (reason === ADDON_DISABLE || reason === ADDON_UNINSTALL) {
+    try { CustomizableUI.destroyWidget('rbtlibbutton'); } catch (e) { }
   }
 }
