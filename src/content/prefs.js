@@ -50,5 +50,6 @@
 	pref("extensions.roomybookmarkstoolbar.height", 0);
 	pref("extensions.roomybookmarkstoolbar.textSize", 100);
 	pref("extensions.roomybookmarkstoolbar.hide_warning", true);
+	pref("browser.preferences.instantApply", true);
  
 })()
