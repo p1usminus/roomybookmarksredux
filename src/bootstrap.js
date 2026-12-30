@@ -139,6 +139,19 @@ async function migrateColors() {
   await IOUtils.move(dbPath, dbPath + ".bak");
 }
 
+// A DOMParser (and fetch) in this scope get a null principal, so they can't
+// load chrome:// resources. String bundles always load with the system principal.
+function getButtonLabel() {
+  const fallback = 'Show bookmarks toolbar';
+  try {
+    const bundle = Services.strings.createBundle("chrome://roomybookmarkstoolbar/locale/overlay.properties");
+    return bundle.GetStringFromName("roomybookmarkstoolbar.overlay.button.label") || fallback;
+  } catch (e) {
+    console.log(e);
+    return fallback;
+  }
+}
+
 // Required by the bootstrap loader; nothing to do on install/uninstall.
 function install() {}
 function uninstall() {}
@@ -160,11 +173,12 @@ async function startup(data, reason) {
   // getWidget() also returns a wrapper for never-seen ids (XUL provider), hence the provider check.
   if (CustomizableUI.getWidget('rbtlibbutton')?.provider != CustomizableUI.PROVIDER_API) {
     try {
+      const label = getButtonLabel();
       CustomizableUI.createWidget({
         id: 'rbtlibbutton',
         defaultArea: CustomizableUI.AREA_NAVBAR,
-        label: 'Show bookmarks toolbar',
-        tooltiptext: 'Show bookmarks toolbar',
+        label,
+        tooltiptext: label,
         onCreated: function (toolbaritem) {
           toolbaritem.setAttribute('image', 'chrome://roomybookmarkstoolbar/skin/button32.png');
         }
@@ -192,7 +206,7 @@ function shutdown(data, reason) {
     Services.obs.notifyObservers(null, "startupcache-invalidate");
   }
 
-  // Keep the widget on upgrade so createWidget stays a no-op; destroyWidget on disable/uninstall removes the UI.
+  // Widget kept on upgrade, destroyed on disable/uninstall
   if (reason === ADDON_DISABLE || reason === ADDON_UNINSTALL) {
     try { CustomizableUI.destroyWidget('rbtlibbutton'); } catch (e) { }
   }
