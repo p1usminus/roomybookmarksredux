@@ -169,11 +169,18 @@ async function startup(data, reason) {
 
   try { await migrateColors(); } catch (e) { console.log(e); }
 
-  // Widget is kept across an upgrade, so it may already exist; createWidget only logs an error then.
+  const label = getButtonLabel();
+  const existingWidget = CustomizableUI.getWidget('rbtlibbutton');
+  // Widget is kept across an upgrade, so it may already exist. If its label is
+  // stale (e.g. upgraded from a version with a hardcoded label), recreate it so
+  // the localized label applies to existing and future windows.
+  if (existingWidget?.provider == CustomizableUI.PROVIDER_API &&
+      (existingWidget.label != label || existingWidget.tooltiptext != label)) {
+    try { CustomizableUI.destroyWidget('rbtlibbutton'); } catch (e) { }
+  }
   // getWidget() also returns a wrapper for never-seen ids (XUL provider), hence the provider check.
   if (CustomizableUI.getWidget('rbtlibbutton')?.provider != CustomizableUI.PROVIDER_API) {
     try {
-      const label = getButtonLabel();
       CustomizableUI.createWidget({
         id: 'rbtlibbutton',
         defaultArea: CustomizableUI.AREA_NAVBAR,
