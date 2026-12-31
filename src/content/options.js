@@ -89,8 +89,31 @@
 		  });
 	},
 
+	// Fills title/label/value/text from the data-l10n* attributes in options.xhtml.
+	localiseText: function() {
+		let bundle;
+		try { bundle = Services.strings.createBundle("chrome://roomybookmarkstoolbar/locale/options.properties"); }
+		catch (e) { console.log(e); return; }	//no strings: leave the markup alone
+
+		const localise = (key, apply) => {
+			try { apply(bundle.GetStringFromName(key)); } catch (e) { console.log(key, e); }
+		};
+		for (const node of document.querySelectorAll('[data-l10n]')) {
+			localise(node.getAttribute('data-l10n'), str => { node.textContent = str; });
+		}
+		for (const attr of ['title', 'label', 'value']) {
+			for (const node of document.querySelectorAll('[data-l10n-' + attr + ']')) {
+				localise(node.getAttribute('data-l10n-' + attr), str => {
+					node.setAttribute(attr, str);
+					if (attr == 'title') document.title = str;
+				});
+			}
+		}
+	},
+
 	onLoad: function() {
 		this.branch = Services.prefs.getBranch("extensions.roomybookmarkstoolbar.");
+		this.localiseText();	//before sizeToContent() in resizeOptions()
 		this.showName();
 		this.location();
 		this.autoHideBar();
