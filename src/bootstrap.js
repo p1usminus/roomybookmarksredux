@@ -169,6 +169,10 @@ async function startup(data, reason) {
 
   try { await migrateColors(); } catch (e) { console.log(e); }
 
+  // String bundles are cached by chrome:// URL, so an upgraded locale file (or a
+  // changed locale mapping) would otherwise keep serving the pre-upgrade strings.
+  try { Services.strings.flushBundles(); } catch (e) { console.log(e); }
+
   const label = getButtonLabel();
   const existingWidget = CustomizableUI.getWidget('rbtlibbutton');
   // Widget is kept across an upgrade, so it may already exist. If its label is
@@ -211,6 +215,7 @@ function shutdown(data, reason) {
     unregisterAllSheets();
     closeOwnDialogs();
     Services.obs.notifyObservers(null, "startupcache-invalidate");
+    try { Services.strings.flushBundles(); } catch (e) { console.log(e); }
   }
 
   // Widget kept on upgrade, destroyed on disable/uninstall
