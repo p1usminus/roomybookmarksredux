@@ -2,8 +2,8 @@
     #roomybookmarkstoolbarPreferences {
         min-width: 500px !important;
         max-width: 500px !important;
-        min-height: 780px !important;
-        max-height: 780px !important;
+        min-height: 812px !important;
+        max-height: 812px !important;
     }
 }
 
@@ -19,6 +19,10 @@ hbox checkbox {
 
 .edge {
     margin-right: 2ch;
+}
+
+.indent {
+    margin-inline-start: 24px;
 }
 
 legend {

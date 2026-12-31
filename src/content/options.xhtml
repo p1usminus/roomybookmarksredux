@@ -21,9 +21,9 @@
 	<html:fieldset>
 	<html:legend data-l10n="roomybookmarkstoolbar.options.multirowBarGroup.label"></html:legend>
 	<vbox>
-		<hbox align="center">
-			<checkbox preference="extensions.roomybookmarkstoolbar.multirowBar" id="multirowBarPerf" data-l10n-label="roomybookmarkstoolbar.options.multirowEnable.label" />
-			<label data-l10n-value="roomybookmarkstoolbar.options.opacityIn.label" />
+		<checkbox preference="extensions.roomybookmarkstoolbar.multirowBar" id="multirowBarPerf" data-l10n-label="roomybookmarkstoolbar.options.multirowEnable.label" />
+		<hbox align="center" class="indent">
+			<label data-l10n-value="roomybookmarkstoolbar.options.multirowRowsNumber.label" />
 			<html:input type="number" id="rowsPerf" preference="extensions.roomybookmarkstoolbar.rows" min="1" />
 			<label data-l10n-value="roomybookmarkstoolbar.options.multirowRows.label" />
 		</hbox>
