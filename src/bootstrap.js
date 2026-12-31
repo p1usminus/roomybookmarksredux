@@ -156,17 +156,21 @@ async function startup(data, reason) {
 
   try { await migrateColors(); } catch (e) { console.log(e); }
 
-  try {
-    CustomizableUI.createWidget({
-      id: 'rbtlibbutton',
-      defaultArea: CustomizableUI.AREA_NAVBAR,
-      label: 'Show bookmarks toolbar',
-      tooltiptext: 'Show bookmarks toolbar',
-      onCreated: function (toolbaritem) {
-        toolbaritem.setAttribute('image', 'chrome://roomybookmarkstoolbar/skin/button32.png');
-      }
-    });
-  } catch (error) { } // widget kept across an upgrade, so it already exists
+  // Widget is kept across an upgrade, so it may already exist; createWidget only logs an error then.
+  // getWidget() also returns a wrapper for never-seen ids (XUL provider), hence the provider check.
+  if (CustomizableUI.getWidget('rbtlibbutton')?.provider != CustomizableUI.PROVIDER_API) {
+    try {
+      CustomizableUI.createWidget({
+        id: 'rbtlibbutton',
+        defaultArea: CustomizableUI.AREA_NAVBAR,
+        label: 'Show bookmarks toolbar',
+        tooltiptext: 'Show bookmarks toolbar',
+        onCreated: function (toolbaritem) {
+          toolbaritem.setAttribute('image', 'chrome://roomybookmarkstoolbar/skin/button32.png');
+        }
+      });
+    } catch (error) { }
+  }
 
   forEachBrowserWindow(loadOverlay);
   Services.obs.addObserver(documentObserver, "chrome-document-loaded");
