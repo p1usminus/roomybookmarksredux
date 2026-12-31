@@ -139,6 +139,10 @@ async function migrateColors() {
   await IOUtils.move(dbPath, dbPath + ".bak");
 }
 
+// Required by the bootstrap loader; nothing to do on install/uninstall.
+function install() {}
+function uninstall() {}
+
 async function startup(data, reason) {
   addonId = data.id;
   Globals = { registeredSheets: new Set(), colorCSS: '', cssStr: null };
