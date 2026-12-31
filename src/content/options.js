@@ -86,6 +86,12 @@
 	resizeOptions: function() {
 		window.requestAnimationFrame(() => {
 			window.sizeToContent();
+			// Linux dialog borders stay draggable unless locked to the content size
+			if (!window.matchMedia('(-moz-platform: linux)').matches) return;
+			const dialog = document.documentElement;
+			const { width, height } = dialog.getBoundingClientRect();
+			dialog.style.minWidth = dialog.style.maxWidth = width + 'px';
+			dialog.style.minHeight = dialog.style.maxHeight = height + 'px';
 		  });
 	},
 
