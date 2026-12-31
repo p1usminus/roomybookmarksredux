@@ -1,6 +1,33 @@
 ﻿const roomybookmarkstoolbarColor = {
 	branch: null,
 	colorsPath: PathUtils.join(PathUtils.profileDir, "roomybookmarkstoolbar.json"),
+	bundle: null,
+
+	getString: function(key, fallback) {
+		try { return this.bundle.GetStringFromName(key) || fallback; }
+		catch (e) { console.log(e); return fallback; }
+	},
+
+	// Fills title/label/value/text from the data-l10n* attributes in colorMenu.xhtml.
+	localiseText: function() {
+		try { this.bundle = Services.strings.createBundle("chrome://roomybookmarkstoolbar/locale/colorMenu.properties"); }
+		catch (e) { console.log(e); return; }	//no strings: leave the markup alone
+
+		const localise = (key, apply) => {
+			try { apply(this.bundle.GetStringFromName(key)); } catch (e) { console.log(key, e); }
+		};
+		for (const node of document.querySelectorAll('[data-l10n]')) {
+			localise(node.getAttribute('data-l10n'), str => { node.textContent = str; });
+		}
+		for (const attr of ['title', 'label', 'value']) {
+			for (const node of document.querySelectorAll('[data-l10n-' + attr + ']')) {
+				localise(node.getAttribute('data-l10n-' + attr), str => {
+					node.setAttribute(attr, str);
+					if (attr == 'title') document.title = str;
+				});
+			}
+		}
+	},
 
 	readColors: async function() {
 		try { return await IOUtils.readJSON(this.colorsPath); } catch (e) { return {}; }
@@ -12,6 +39,9 @@
 	},
 
 	onLoad: async function() {
+		this.localiseText();	//before sizeToContent()
+		window.requestAnimationFrame(() => { window.sizeToContent(); });
+
 		document.getElementById("title").value = window.arguments[0].inn.title;
 		document.getElementById("url").value = window.arguments[0].inn.url
 
@@ -56,7 +86,7 @@
 		if (rbtdata.textcolor && rbtdata.textcolor[0] != '#') { rbtdata.textcolor = '#' + rbtdata.textcolor; }
 		if (rbtdata.backgroundcolor && rbtdata.backgroundcolor[0] != '#') { rbtdata.backgroundcolor = '#' + rbtdata.backgroundcolor; }
 		if (!this.validateColor(rbtdata.textcolor) || !this.validateColor(rbtdata.backgroundcolor)) {
-			Services.prompt.alert(window, 'Roomy Bookmarks Toolbar', 'Please enter a valid HEX color');
+			Services.prompt.alert(window, 'Roomy Bookmarks Toolbar', this.getString('roomybookmarkstoolbar.colorMenu.invalidHex.alert', 'Please enter a valid HEX color'));
 			return;
 		}
 		const colors = await this.readColors();
@@ -70,7 +100,7 @@
 	},
 
 	deleteAll: async function() {
-		if (Services.prompt.confirm(window, 'Roomy Bookmarks Toolbar', 'Do you want to delete all changes?')) {
+		if (Services.prompt.confirm(window, 'Roomy Bookmarks Toolbar', this.getString('roomybookmarkstoolbar.colorMenu.deleteAll.confirm', 'Do you want to delete all changes?'))) {
 			await this.writeColors({});
 			window.close();
 		}

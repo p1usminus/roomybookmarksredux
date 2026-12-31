@@ -2,28 +2,29 @@
 <?xml-stylesheet href="chrome://global/skin/global.css" type="text/css"?>
 
 <dialog id="roomybookmarkstoolbarGetSupport" title="Roomy Bookmarks Toolbar: Bookmark item colors"
+        data-l10n-title="roomybookmarkstoolbar.colorMenu.window.title"
         xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
 		xmlns:html="http://www.w3.org/1999/xhtml"
 		buttons="cancel">
 		<script src="chrome://roomybookmarkstoolbar/content/colorMenu.js" />
 	<vbox>
-		<hbox align="center" ><label value="Title: "/><html:input type="text" id="title" readonly="true" size="55"/></hbox>
-		<hbox align="center" ><label value="URL:  "/><html:input type="text" id="url" readonly="true" size="55"/></hbox>
+		<hbox align="center" ><label value="Title: " data-l10n-value="roomybookmarkstoolbar.colorMenu.title.label"/><html:input type="text" id="title" readonly="true" size="55"/></hbox>
+		<hbox align="center" ><label value="URL: " data-l10n-value="roomybookmarkstoolbar.colorMenu.url.label"/><html:input type="text" id="url" readonly="true" size="55"/></hbox>
 		<html:fieldset>
-		<html:legend style='margin-top:8px'>Select color (HEX); # = optional; empty field = default color</html:legend>
-		<label value="Text:"/>
+		<html:legend style='margin-top:8px' data-l10n="roomybookmarkstoolbar.colorMenu.legend.label">Enter HEX color (# optional). Leave empty for default.</html:legend>
+		<label value="Text:" data-l10n-value="roomybookmarkstoolbar.colorMenu.text.label"/>
 			<hbox align="center">
 		<html:input type="text" id="colorText" value="" style='width:165px'/>
 		<html:input type="color" id="colorTextButton" value="" style='width:165px'/>
 			</hbox>
-		<label value="Background:"/>
+		<label value="Background:" data-l10n-value="roomybookmarkstoolbar.colorMenu.background.label"/>
 			<hbox align="center">
 		<html:input type="text" id="colorBac" value="" style='width:165px'/>
 		<html:input type="color" id="colorBacButton" value="" style='width:165px'/>
 			</hbox>
 		</html:fieldset>
 	</vbox>
-	<html:button id="saveButton" type="button">Save</html:button>
-	<html:button id="clearButton" type="button">Clear</html:button>
-	<html:button id="deleteAllButton" type="button">Delete all changes</html:button>
+	<html:button id="saveButton" type="button" data-l10n="roomybookmarkstoolbar.colorMenu.save.label">Save</html:button>
+	<html:button id="clearButton" type="button" data-l10n="roomybookmarkstoolbar.colorMenu.clear.label">Clear</html:button>
+	<html:button id="deleteAllButton" type="button" data-l10n="roomybookmarkstoolbar.colorMenu.deleteAll.label">Delete all changes</html:button>
 </dialog>
