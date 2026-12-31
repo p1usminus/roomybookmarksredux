@@ -8,6 +8,7 @@ try {
 const { CustomizableUI } = cuiModule;
 
 const OVERLAY = "chrome://roomybookmarkstoolbar/content/overlay.js";
+const OVERLAY_REINIT = "chrome://roomybookmarkstoolbar/content/overlayReinit.js";
 const HIDE_WARNING_PREF = "extensions.roomybookmarkstoolbar.hide_warning";
 
 let Globals = {};
@@ -23,6 +24,11 @@ function isBrowserWindow(win) {
 
 function loadOverlay(window) {
   if (window.roomybookmarkstoolbar) return; // already injected
+  // Pre-restartless overlay still running here: rebind its button listeners instead of doubling.
+  if (window.roomybookmarkstoolbarGlobals) {
+    try { Services.scriptloader.loadSubScript(OVERLAY_REINIT, window); } catch (e) { console.log(e); }
+    return;
+  }
   window.roomybookmarkstoolbarGlobals = Globals;
   Services.scriptloader.loadSubScript(OVERLAY, window);
 }
@@ -178,8 +184,7 @@ function shutdown(data, reason) {
     Services.obs.notifyObservers(null, "startupcache-invalidate");
   }
 
-  // Keep the widget on upgrade so the next startup's createWidget is a no-op and the
-  // user's toolbar position survives; destroyWidget on disable/uninstall removes the UI.
+  // Keep the widget on upgrade so createWidget stays a no-op; destroyWidget on disable/uninstall removes the UI.
   if (reason === ADDON_DISABLE || reason === ADDON_UNINSTALL) {
     try { CustomizableUI.destroyWidget('rbtlibbutton'); } catch (e) { }
   }
