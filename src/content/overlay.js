@@ -3,24 +3,31 @@ if (!document.getElementById('placesContext')) throw 'overlay.js not in place';
 if (window.roomybookmarkstoolbar) return; // already running in this window
 const Globals = window.roomybookmarkstoolbarGlobals;
 
-const doc = new window.DOMParser().parseFromSafeString(`
-	<!DOCTYPE box SYSTEM "chrome://roomybookmarkstoolbar/locale/overlay.dtd">
-	<box xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
-			xmlns:html="http://www.w3.org/1999/xhtml">
-		<menuseparator id="rbtSeparator"
-			insertafter="placesContext_delete"/>
-		<menuitem id="rbtChangeColor"
-			label="&roomybookmarkstoolbar.overlay.rbtChangeColor.label;"
-			insertafter="rbtSeparator"/>
-	</box>
-    `,"application/xml");
+// A DOMParser in this scope gets a null principal, so it can't load chrome://
+// resources. String bundles always load with the system principal.
+function getChangeColorLabel() {
+	const fallback = 'Select colors';
+	try {
+		const bundle = Services.strings.createBundle("chrome://roomybookmarkstoolbar/locale/overlay.properties");
+		return bundle.GetStringFromName("roomybookmarkstoolbar.overlay.rbtChangeColor.label") || fallback;
+	} catch (e) {
+		console.log(e);
+		return fallback;
+	}
+}
+
 // One AbortController per window; abort() removes every DOM/window listener added with its signal.
 const abortController = new AbortController();
 const signal = abortController.signal;
 
 document.getElementById('rbtSeparator')?.remove(); // left over from a pre-restartless version
 document.getElementById('rbtChangeColor')?.remove();
-document.getElementById('placesContext_delete').after(...doc.querySelector("box").children);
+const separator = document.createXULElement('menuseparator');
+separator.id = 'rbtSeparator';
+const menuitem = document.createXULElement('menuitem');
+menuitem.id = 'rbtChangeColor';
+menuitem.setAttribute('label', getChangeColorLabel());
+document.getElementById('placesContext_delete').after(separator, menuitem);
 document.getElementById('rbtChangeColor').addEventListener('command', _ => { roomybookmarkstoolbar.openColorMenu() }, { signal });
 
 // Restrict colour context menu entry to bookmark items on main toolbar only
