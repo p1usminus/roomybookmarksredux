@@ -8,8 +8,12 @@
 		buttons="cancel">
 		<script src="chrome://roomybookmarkstoolbar/content/colorMenu.js" />
 	<vbox>
-		<hbox align="center" ><label value="Title: " data-l10n-value="roomybookmarkstoolbar.colorMenu.title.label"/><html:input type="text" id="title" readonly="true" size="55"/></hbox>
-		<hbox align="center" ><label value="URL: " data-l10n-value="roomybookmarkstoolbar.colorMenu.url.label"/><html:input type="text" id="url" readonly="true" size="55"/></hbox>
+		<html:div style="display: grid; grid-template-columns: auto 1fr; align-items: center;">
+			<label value="Title: " data-l10n-value="roomybookmarkstoolbar.colorMenu.title.label"/>
+			<html:input type="text" id="title" readonly="true" size="55"/>
+			<label value="URL: " data-l10n-value="roomybookmarkstoolbar.colorMenu.url.label"/>
+			<html:input type="text" id="url" readonly="true" size="55"/>
+		</html:div>
 		<html:fieldset>
 		<html:legend style='margin-top:8px' data-l10n="roomybookmarkstoolbar.colorMenu.legend.label">Enter HEX color (# optional). Leave empty for default.</html:legend>
 		<label value="Text:" data-l10n-value="roomybookmarkstoolbar.colorMenu.text.label"/>
